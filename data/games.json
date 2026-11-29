@@ -6,12 +6,12 @@
     "memberSince": "2021-11-25 20:36:47",
     "motto": "",
     "rank": null,
-    "totalRanked": 174790,
+    "totalRanked": 174865,
     "hardcorePoints": 1,
-    "softcorePoints": 947,
+    "softcorePoints": 978,
     "truePoints": 1
   },
-  "lastUpdated": "2026-11-29T06:22:23.557063+00:00",
+  "lastUpdated": "2026-11-29T20:07:58.363334+00:00",
   "games": [
     {
       "gameId": 744,
@@ -17254,10 +17254,10 @@
       "gameId": 559,
       "title": "The Legend of Zelda: The Minish Cap",
       "console": "Game Boy Advance",
-      "earned": 54,
+      "earned": 57,
       "hardcoreEarned": 0,
       "total": 66,
-      "progress": 81.82,
+      "progress": 86.36,
       "mode": "Softcore",
       "lastPlayed": "",
       "boxArt": "https://retroachievements.org/Images/000156.png",
@@ -17490,6 +17490,28 @@
           "points": 5,
           "earned": true,
           "dateEarned": "2026-10-23 23:09:47",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 2176,
+          "badgeName": "155827",
+          "title": "Green Peace",
+          "description": "Use Farore's Charm for increased attack and defense power",
+          "points": 5,
+          "earned": true,
+          "dateEarned": "2026-11-29 19:52:49",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 2188,
+          "badgeName": "155849",
+          "title": "Hands Up!",
+          "description": "Defeat Mazaal without taking damage",
+          "points": 25,
+          "earned": true,
+          "dateEarned": "2026-11-29 19:40:11",
           "hardcore": false,
           "dateEarnedHardcore": ""
         },
@@ -17769,6 +17791,17 @@
           "dateEarnedHardcore": ""
         },
         {
+          "id": 2172,
+          "badgeName": "155823",
+          "title": "Shell-Phone",
+          "description": "Use a Green Picolyte to find a Mysterious Shell",
+          "points": 1,
+          "earned": true,
+          "dateEarned": "2026-11-29 19:41:40",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
           "id": 2049,
           "badgeName": "155803",
           "title": "Shiny!",
@@ -17901,44 +17934,11 @@
           "dateEarnedHardcore": ""
         },
         {
-          "id": 2176,
-          "badgeName": "155827",
-          "title": "Green Peace",
-          "description": "Use Farore's Charm for increased attack and defense power",
-          "points": 5,
-          "earned": false,
-          "dateEarned": "",
-          "hardcore": false,
-          "dateEarnedHardcore": ""
-        },
-        {
-          "id": 2188,
-          "badgeName": "155849",
-          "title": "Hands Up!",
-          "description": "Defeat Mazaal without taking damage",
-          "points": 25,
-          "earned": false,
-          "dateEarned": "",
-          "hardcore": false,
-          "dateEarnedHardcore": ""
-        },
-        {
           "id": 2313,
           "badgeName": "155853",
           "title": "Minish Turned Mastermind",
           "description": "Defeat Vaati without taking damage",
           "points": 100,
-          "earned": false,
-          "dateEarned": "",
-          "hardcore": false,
-          "dateEarnedHardcore": ""
-        },
-        {
-          "id": 2172,
-          "badgeName": "155823",
-          "title": "Shell-Phone",
-          "description": "Use a Green Picolyte to find a Mysterious Shell",
-          "points": 1,
           "earned": false,
           "dateEarned": "",
           "hardcore": false,
@@ -20917,7 +20917,7 @@
   "recentAchievements": [],
   "stats": {
     "gamesPlayed": 25,
-    "achievementsEarned": 183,
+    "achievementsEarned": 186,
     "achievementsTotal": 1850
   }
 }
