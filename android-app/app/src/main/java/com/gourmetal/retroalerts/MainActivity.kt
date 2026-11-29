@@ -2787,6 +2787,7 @@ fun RetroAlertsApp() {
             }
 
             }
+            }
 
             Spacer(Modifier.height(2.dp))
             Text(
