@@ -2531,6 +2531,7 @@ fun RetroAlertsApp() {
                     ) {
                         Text(if (discordTesting) "INITIALIZING..." else "TEST DISCORD RICH PRESENCE", color = theme.text)
                     }
+                    // Manual one-tap refresh for switching games without restarting the app.
                     OutlinedButton(
                         enabled = !retroArchTesting && discordApplicationId.isNotBlank() &&
                             (retroArchTarget == "PHONE" || retroArchHost.isNotBlank()),
