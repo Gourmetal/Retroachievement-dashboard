@@ -1298,6 +1298,7 @@ fun RetroAlertsApp() {
     var status by remember { mutableStateOf("READY, PLAYER?") }
     var loading by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", false)) }
+    var settingsTab by remember { mutableIntStateOf(prefs.getInt("settings_tab", 0).coerceIn(0, 3)) }
     var selectedTheme by remember {
         mutableIntStateOf(prefs.getInt("selected_theme", 0).coerceIn(0, themes.lastIndex))
     }
@@ -2236,11 +2237,30 @@ fun RetroAlertsApp() {
 }}
                 }
             } else {
-                Column(
-                    Modifier.weight(1f).fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    val settingsTabs = listOf("APPEARANCE", "CONNECTIONS", "NOTIFICATIONS", "DATA & BACKUP")
+                    ScrollableTabRow(
+                        selectedTabIndex = settingsTab,
+                        containerColor = theme.panel,
+                        contentColor = theme.accent,
+                        edgePadding = 0.dp
+                    ) {
+                        settingsTabs.forEachIndexed { index, label ->
+                            Tab(
+                                selected = settingsTab == index,
+                                onClick = {
+                                    settingsTab = index
+                                    prefs.edit().putInt("settings_tab", index).apply()
+                                },
+                                text = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
+                    }
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                    if (settingsTab == 0) {
                     Text("APPEARANCE", color = theme.accent, fontWeight = FontWeight.Black)
                     themes.forEachIndexed { index, option ->
                         Row(
@@ -2368,6 +2388,7 @@ fun RetroAlertsApp() {
                     }
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
 
+                    } else if (settingsTab == 2) {
                     Text("SOUND & FEEDBACK", color = theme.accent, fontWeight = FontWeight.Black)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -2396,6 +2417,7 @@ fun RetroAlertsApp() {
                         OutlinedTextField(value = quietStart, onValueChange = { quietStart = it; prefs.edit().putString("quiet_start", it).apply() }, label = { Text("Quiet start (HH:mm)") }, singleLine = true)
                         OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it; prefs.edit().putString("quiet_end", it).apply() }, label = { Text("Quiet end (HH:mm)") }, singleLine = true)
                     }
+                    } else if (settingsTab == 3) {
                     OutlinedButton(onClick = {
                         val payload = prefs.getString("messages", "[]") ?: "[]"
                         val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "Retro Alerts Backup"); putExtra(Intent.EXTRA_TEXT, payload) }
@@ -2446,6 +2468,7 @@ fun RetroAlertsApp() {
 
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
 
+                    } else if (settingsTab == 1) {
                     Text("DISCORD RICH PRESENCE", color = theme.accent, fontWeight = FontWeight.Black)
                     Text(
                         "Send a one-time test activity to the Discord app on this phone. Discord must be installed, signed in, and activity sharing enabled.",
@@ -2758,6 +2781,7 @@ fun RetroAlertsApp() {
                         ) {
                             Text("REMOVE SAVED API KEY", color = theme.text)
                         }
+                    }
                     }
                 }
             }
