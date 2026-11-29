@@ -1232,19 +1232,19 @@ fun RetroAlertsApp() {
     var quietEnabled by remember { mutableStateOf(prefs.getBoolean("quiet_enabled", false)) }
     var quietStart by remember { mutableStateOf(prefs.getString("quiet_start", "22:00") ?: "22:00") }
     var quietEnd by remember { mutableStateOf(prefs.getString("quiet_end", "08:00") ?: "08:00") }
-    var apiKey by remember { mutableStateOf("") }
-    var discordApplicationId by remember { mutableStateOf(prefs.getString("discord_application_id", "1574859797902266368") ?: "1574859797902266368") }
-    var discordPresenceLayout by remember { mutableStateOf(prefs.getString("discord_presence_layout", "REGULAR") ?: "REGULAR") }
-    var discordLayoutMenuExpanded by remember { mutableStateOf(false) }
-    var steamGridKeyInput by remember { mutableStateOf("") }
-    var steamGridKeySaved by remember { mutableStateOf(SteamGridKeyVault.hasKey(context)) }
-    var retroArchTarget by remember { mutableStateOf(prefs.getString("discord_retroarch_target", "PHONE") ?: "PHONE") }
-    var retroArchHost by remember { mutableStateOf(prefs.getString("discord_retroarch_host", "") ?: "") }
-    var retroArchTestStatus by remember { mutableStateOf("NOT TESTED") }
-    var retroArchTesting by remember { mutableStateOf(false) }
-    var discordTestStatus by remember { mutableStateOf(prefs.getString("discord_checkpoint", "NOT TESTED") ?: "NOT TESTED") }
-    var discordNativeStatus by remember { mutableStateOf("Native diagnostic: not started") }
-    var discordTesting by remember { mutableStateOf(false) }
+    val apiKeyState =     var apiKey by remember { mutableStateOf("") }
+    val discordApplicationIdState =     var discordApplicationId by remember { mutableStateOf(prefs.getString("discord_application_id", "1574859797902266368") ?: "1574859797902266368") }
+    val discordPresenceLayoutState =     var discordPresenceLayout by remember { mutableStateOf(prefs.getString("discord_presence_layout", "REGULAR") ?: "REGULAR") }
+    val discordLayoutMenuExpandedState =     var discordLayoutMenuExpanded by remember { mutableStateOf(false) }
+    val steamGridKeyInputState =     var steamGridKeyInput by remember { mutableStateOf("") }
+    val steamGridKeySavedState =     var steamGridKeySaved by remember { mutableStateOf(SteamGridKeyVault.hasKey(context)) }
+    val retroArchTargetState =     var retroArchTarget by remember { mutableStateOf(prefs.getString("discord_retroarch_target", "PHONE") ?: "PHONE") }
+    val retroArchHostState =     var retroArchHost by remember { mutableStateOf(prefs.getString("discord_retroarch_host", "") ?: "") }
+    val retroArchTestStatusState =     var retroArchTestStatus by remember { mutableStateOf("NOT TESTED") }
+    val retroArchTestingState =     var retroArchTesting by remember { mutableStateOf(false) }
+    val discordTestStatusState =     var discordTestStatus by remember { mutableStateOf(prefs.getString("discord_checkpoint", "NOT TESTED") ?: "NOT TESTED") }
+    val discordNativeStatusState =     var discordNativeStatus by remember { mutableStateOf("Native diagnostic: not started") }
+    val discordTestingState =     var discordTesting by remember { mutableStateOf(false) }
 
     LaunchedEffect(settings) {
         if (settings) {
@@ -1280,8 +1280,8 @@ fun RetroAlertsApp() {
             }
         }
     }
-    var connected by remember { mutableStateOf(KeyVault.load(context) != null) }
-    var achievements by remember { mutableStateOf(emptyList<Achievement>()) }
+    val connectedState =     var connected by remember { mutableStateOf(KeyVault.load(context) != null) }
+    val achievementsState =     var achievements by remember { mutableStateOf(emptyList<Achievement>()) }
     var recentAchievements by remember { mutableStateOf(emptyList<Achievement>()) }
     var roadmapScreen by remember { mutableStateOf(false) }
     var achievementRadarScreen by remember { mutableStateOf(false) }
@@ -1295,9 +1295,9 @@ fun RetroAlertsApp() {
     var backlog by remember { mutableStateOf(loadBacklog(context)) }
     var missableFlags by remember { mutableStateOf(loadMissableFlags(context)) }
     var backlogFilter by remember { mutableStateOf("ALL") }
-    var status by remember { mutableStateOf("READY, PLAYER?") }
+    val statusState =     var status by remember { mutableStateOf("READY, PLAYER?") }
     var loading by remember { mutableStateOf(false) }
-    var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", false)) }
+    val notificationsState =     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", false)) }
     var settingsTab by remember { mutableIntStateOf(prefs.getInt("settings_tab", 0).coerceIn(0, 3)) }
     var selectedTheme by remember {
         mutableIntStateOf(prefs.getInt("selected_theme", 0).coerceIn(0, themes.lastIndex))
@@ -2469,6 +2469,97 @@ fun RetroAlertsApp() {
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
 
                     } else if (settingsTab == 1) {
+                        ConnectionsSettingsTab(
+                            context = context, theme = theme, prefs = prefs, scope = scope,
+                            steamGridKeyInputState = steamGridKeyInputState,
+                            steamGridKeySavedState = steamGridKeySavedState,
+                            discordPresenceLayoutState = discordPresenceLayoutState,
+                            discordLayoutMenuExpandedState = discordLayoutMenuExpandedState,
+                            discordApplicationIdState = discordApplicationIdState,
+                            discordTestingState = discordTestingState,
+                            discordTestStatusState = discordTestStatusState,
+                            discordNativeStatusState = discordNativeStatusState,
+                            retroArchTargetState = retroArchTargetState,
+                            retroArchHostState = retroArchHostState,
+                            retroArchTestStatusState = retroArchTestStatusState,
+                            retroArchTestingState = retroArchTestingState,
+                            apiKeyState = apiKeyState,
+                            connectedState = connectedState,
+                            achievementsState = achievementsState,
+                            notificationsState = notificationsState,
+                            statusState = statusState,
+                            closeSettings = { settings = false },
+                            refreshAccount = { refresh() }
+                        )
+                    }                    }
+                }
+            }
+
+            }
+            }
+
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "GBA EDITION • VERSION 0.8.0",
+                Modifier.align(Alignment.CenterHorizontally),
+                color = theme.muted,
+                fontSize = 9.sp,
+                letterSpacing = 1.sp
+            )
+        }
+        }
+        if (crtEffects) {
+            CrtOverlay(theme, animatedBackground)
+        }
+    }
+}
+
+
+
+@Composable
+private fun ConnectionsSettingsTab(
+    context: Context,
+    theme: AppTheme,
+    prefs: android.content.SharedPreferences,
+    scope: kotlinx.coroutines.CoroutineScope,
+    steamGridKeyInputState: MutableState<String>,
+    steamGridKeySavedState: MutableState<Boolean>,
+    discordPresenceLayoutState: MutableState<String>,
+    discordLayoutMenuExpandedState: MutableState<Boolean>,
+    discordApplicationIdState: MutableState<String>,
+    discordTestingState: MutableState<Boolean>,
+    discordTestStatusState: MutableState<String>,
+    discordNativeStatusState: MutableState<String>,
+    retroArchTargetState: MutableState<String>,
+    retroArchHostState: MutableState<String>,
+    retroArchTestStatusState: MutableState<String>,
+    retroArchTestingState: MutableState<Boolean>,
+    apiKeyState: MutableState<String>,
+    connectedState: MutableState<Boolean>,
+    achievementsState: MutableState<List<Achievement>>,
+    notificationsState: MutableState<Boolean>,
+    statusState: MutableState<String>,
+    closeSettings: () -> Unit,
+    refreshAccount: () -> Unit
+) {
+    var steamGridKeyInput by steamGridKeyInputState
+    var steamGridKeySaved by steamGridKeySavedState
+    var discordPresenceLayout by discordPresenceLayoutState
+    var discordLayoutMenuExpanded by discordLayoutMenuExpandedState
+    var discordApplicationId by discordApplicationIdState
+    var discordTesting by discordTestingState
+    var discordTestStatus by discordTestStatusState
+    var discordNativeStatus by discordNativeStatusState
+    var retroArchTarget by retroArchTargetState
+    var retroArchHost by retroArchHostState
+    var retroArchTestStatus by retroArchTestStatusState
+    var retroArchTesting by retroArchTestingState
+    var apiKey by apiKeyState
+    var connected by connectedState
+    var achievements by achievementsState
+    var notifications by notificationsState
+    var status by statusState
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("DISCORD RICH PRESENCE", color = theme.accent, fontWeight = FontWeight.Black)
                     Text(
                         "Send a one-time test activity to the Discord app on this phone. Discord must be installed, signed in, and activity sharing enabled.",
@@ -2782,29 +2873,9 @@ fun RetroAlertsApp() {
                             Text("REMOVE SAVED API KEY", color = theme.text)
                         }
                     }
-                    }
-                }
-            }
 
-            }
-            }
-
-            Spacer(Modifier.height(2.dp))
-            Text(
-                "GBA EDITION • VERSION 0.8.0",
-                Modifier.align(Alignment.CenterHorizontally),
-                color = theme.muted,
-                fontSize = 9.sp,
-                letterSpacing = 1.sp
-            )
-        }
-        }
-        if (crtEffects) {
-            CrtOverlay(theme, animatedBackground)
-        }
     }
 }
-
 
 private fun trimAvatarArtwork(source: Bitmap): Bitmap {
     if (source.width < 2 || source.height < 2) return source
