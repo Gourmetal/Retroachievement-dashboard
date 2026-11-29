@@ -2531,6 +2531,39 @@ fun RetroAlertsApp() {
                     ) {
                         Text(if (discordTesting) "INITIALIZING..." else "TEST DISCORD RICH PRESENCE", color = theme.text)
                     }
+                    OutlinedButton(
+                        enabled = !retroArchTesting && discordApplicationId.isNotBlank() &&
+                            (retroArchTarget == "PHONE" || retroArchHost.isNotBlank()),
+                        onClick = {
+                            scope.launch {
+                                retroArchTesting = true
+                                retroArchTestStatus = "REFRESHING DISCORD ACTIVITY..."
+                                try {
+                                    val activity = context as? MainActivity
+                                        ?: throw IllegalStateException("MainActivity context unavailable")
+                                    val appId = discordApplicationId.toLong()
+                                    val host = if (retroArchTarget == "PHONE") "127.0.0.1" else retroArchHost.trim()
+                                    val gameStatus = queryRetroArchStatus(host)
+                                    if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
+                                        activity.updateDiscordGamePresence(appId, gameStatus)
+                                        retroArchTestStatus = "DISCORD ACTIVITY REFRESHED • ${gameStatus.substringAfter(" • ")}"
+                                    } else {
+                                        retroArchTestStatus = if (gameStatus.contains("NO GAME LOADED")) {
+                                            "CONNECTED • NO GAME LOADED • OPEN A GAME AND REFRESH"
+                                        } else gameStatus
+                                    }
+                                } catch (error: Exception) {
+                                    android.util.Log.w("RetroAlertsDiscord", "Manual Discord refresh failed: ${error.message}", error)
+                                    retroArchTestStatus = "REFRESH FAILED • ${error.message ?: error.javaClass.simpleName}"
+                                } finally {
+                                    retroArchTesting = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (retroArchTesting) "REFRESHING..." else "REFRESH DISCORD ACTIVITY", color = theme.text)
+                    }
                     Text("LAST DISCORD CHECKPOINT • $discordTestStatus", color = if (discordTestStatus.contains("returned") || discordTestStatus.contains("CREATED")) theme.accent else theme.muted, fontSize = 10.sp)
                     Text("LIVE DISCORD SDK • $discordNativeStatus", color = if (discordNativeStatus.contains("SUCCEEDED") || discordNativeStatus.contains("READY")) theme.accent else theme.muted, fontSize = 10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
