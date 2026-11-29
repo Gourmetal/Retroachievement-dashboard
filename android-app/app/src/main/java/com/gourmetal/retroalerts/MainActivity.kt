@@ -2529,6 +2529,7 @@ fun RetroAlertsApp() {
 }
 
 }
+}
 
 
 @Composable
