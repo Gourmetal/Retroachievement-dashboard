@@ -584,7 +584,7 @@ private suspend fun notifyAchievement(context: Context, item: Achievement) {
     val titleLine = item.title + rarityLabel
 
     val builder = NotificationCompat.Builder(context, CHANNEL)
-        .setSmallIcon(android.R.drawable.star_on)
+        .setSmallIcon(R.drawable.notification_icon)
         .setContentTitle("ACHIEVEMENT UNLOCKED")
         .setContentText("$titleLine • ${item.game}")
         .setSubText("$mode • ${item.points} POINTS")
