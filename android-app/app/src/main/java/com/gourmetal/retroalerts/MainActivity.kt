@@ -898,9 +898,19 @@ class MainActivity : ComponentActivity() {
         val title = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Unknown game"
         val system = parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "RetroArch"
         val activityState = displayRetroArchSystem(system)
+        val layout = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("discord_presence_layout", "REGULAR") ?: "REGULAR"
+        // REGULAR preserves the original Rich Presence exactly.
+        // The other layouts reuse the same native RPC fields, changing only the secondary line.
+        val presenceState = when (layout) {
+            "MINIMAL" -> ""
+            "DETAILED" -> "$activityState • $state"
+            "CONSOLE" -> "Playing on $activityState"
+            else -> activityState
+        }
         val artworkUrl = getSteamGridArtwork(this, title).orEmpty()
-        nativeUpdatePresence(title, activityState, artworkUrl)
-        recordDiscordCheckpoint("KOTLIN: Discord activity updated • name=$title • system=$system • artwork=${if (artworkUrl.isBlank()) "none" else "found"}")
+        nativeUpdatePresence(title, presenceState, artworkUrl)
+        recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$title • system=$system • artwork=${if (artworkUrl.isBlank()) "none" else "found"}")
     }
 
     fun testDiscordSdkClientCreation(applicationId: Long) {
@@ -1224,6 +1234,8 @@ fun RetroAlertsApp() {
     var quietEnd by remember { mutableStateOf(prefs.getString("quiet_end", "08:00") ?: "08:00") }
     var apiKey by remember { mutableStateOf("") }
     var discordApplicationId by remember { mutableStateOf(prefs.getString("discord_application_id", "1574859797902266368") ?: "1574859797902266368") }
+    var discordPresenceLayout by remember { mutableStateOf(prefs.getString("discord_presence_layout", "REGULAR") ?: "REGULAR") }
+    var discordLayoutMenuExpanded by remember { mutableStateOf(false) }
     var steamGridKeyInput by remember { mutableStateOf("") }
     var steamGridKeySaved by remember { mutableStateOf(SteamGridKeyVault.hasKey(context)) }
     var retroArchTarget by remember { mutableStateOf(prefs.getString("discord_retroarch_target", "PHONE") ?: "PHONE") }
@@ -2481,6 +2493,59 @@ fun RetroAlertsApp() {
                         fontSize = 10.sp
                     )
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("DISCORD ACTIVITY LAYOUT", color = theme.accent, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Switch between the original Discord activity and the new layouts at any time.",
+                        color = theme.muted,
+                        fontSize = 11.sp
+                    )
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { discordLayoutMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                when (discordPresenceLayout) {
+                                    "MINIMAL" -> "MINIMAL"
+                                    "DETAILED" -> "DETAILED"
+                                    "CONSOLE" -> "CONSOLE-FOCUSED"
+                                    else -> "REGULAR (ORIGINAL)"
+                                },
+                                color = theme.text
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = discordLayoutMenuExpanded,
+                            onDismissRequest = { discordLayoutMenuExpanded = false }
+                        ) {
+                            listOf(
+                                "REGULAR" to "Regular (original)",
+                                "MINIMAL" to "Minimal",
+                                "DETAILED" to "Detailed",
+                                "CONSOLE" to "Console-focused"
+                            ).forEach { (value, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        discordPresenceLayout = value
+                                        prefs.edit().putString("discord_presence_layout", value).apply()
+                                        discordLayoutMenuExpanded = false
+                                        status = "DISCORD LAYOUT SAVED • $label"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        when (discordPresenceLayout) {
+                            "MINIMAL" -> "Shows the game title without the console line."
+                            "DETAILED" -> "Shows the console and whether the game is playing or paused."
+                            "CONSOLE" -> "Highlights the console in the activity status."
+                            else -> "Uses the original game title, Playing label, and console line."
+                        },
+                        color = theme.muted,
+                        fontSize = 10.sp
+                    )
                     OutlinedTextField(
                         value = discordApplicationId,
                         onValueChange = {
