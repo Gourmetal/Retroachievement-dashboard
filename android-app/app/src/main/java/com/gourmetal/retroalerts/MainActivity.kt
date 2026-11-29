@@ -1232,19 +1232,32 @@ fun RetroAlertsApp() {
     var quietEnabled by remember { mutableStateOf(prefs.getBoolean("quiet_enabled", false)) }
     var quietStart by remember { mutableStateOf(prefs.getString("quiet_start", "22:00") ?: "22:00") }
     var quietEnd by remember { mutableStateOf(prefs.getString("quiet_end", "08:00") ?: "08:00") }
-    val apiKeyState =     var apiKey by remember { mutableStateOf("") }
-    val discordApplicationIdState =     var discordApplicationId by remember { mutableStateOf(prefs.getString("discord_application_id", "1574859797902266368") ?: "1574859797902266368") }
-    val discordPresenceLayoutState =     var discordPresenceLayout by remember { mutableStateOf(prefs.getString("discord_presence_layout", "REGULAR") ?: "REGULAR") }
-    val discordLayoutMenuExpandedState =     var discordLayoutMenuExpanded by remember { mutableStateOf(false) }
-    val steamGridKeyInputState =     var steamGridKeyInput by remember { mutableStateOf("") }
-    val steamGridKeySavedState =     var steamGridKeySaved by remember { mutableStateOf(SteamGridKeyVault.hasKey(context)) }
-    val retroArchTargetState =     var retroArchTarget by remember { mutableStateOf(prefs.getString("discord_retroarch_target", "PHONE") ?: "PHONE") }
-    val retroArchHostState =     var retroArchHost by remember { mutableStateOf(prefs.getString("discord_retroarch_host", "") ?: "") }
-    val retroArchTestStatusState =     var retroArchTestStatus by remember { mutableStateOf("NOT TESTED") }
-    val retroArchTestingState =     var retroArchTesting by remember { mutableStateOf(false) }
-    val discordTestStatusState =     var discordTestStatus by remember { mutableStateOf(prefs.getString("discord_checkpoint", "NOT TESTED") ?: "NOT TESTED") }
-    val discordNativeStatusState =     var discordNativeStatus by remember { mutableStateOf("Native diagnostic: not started") }
-    val discordTestingState =     var discordTesting by remember { mutableStateOf(false) }
+    val apiKeyState = remember { mutableStateOf("") }
+    var apiKey by apiKeyState
+    val discordApplicationIdState = remember { mutableStateOf(prefs.getString("discord_application_id", "1574859797902266368") ?: "1574859797902266368") }
+    var discordApplicationId by discordApplicationIdState
+    val discordPresenceLayoutState = remember { mutableStateOf(prefs.getString("discord_presence_layout", "REGULAR") ?: "REGULAR") }
+    var discordPresenceLayout by discordPresenceLayoutState
+    val discordLayoutMenuExpandedState = remember { mutableStateOf(false) }
+    var discordLayoutMenuExpanded by discordLayoutMenuExpandedState
+    val steamGridKeyInputState = remember { mutableStateOf("") }
+    var steamGridKeyInput by steamGridKeyInputState
+    val steamGridKeySavedState = remember { mutableStateOf(SteamGridKeyVault.hasKey(context)) }
+    var steamGridKeySaved by steamGridKeySavedState
+    val retroArchTargetState = remember { mutableStateOf(prefs.getString("discord_retroarch_target", "PHONE") ?: "PHONE") }
+    var retroArchTarget by retroArchTargetState
+    val retroArchHostState = remember { mutableStateOf(prefs.getString("discord_retroarch_host", "") ?: "") }
+    var retroArchHost by retroArchHostState
+    val retroArchTestStatusState = remember { mutableStateOf("NOT TESTED") }
+    var retroArchTestStatus by retroArchTestStatusState
+    val retroArchTestingState = remember { mutableStateOf(false) }
+    var retroArchTesting by retroArchTestingState
+    val discordTestStatusState = remember { mutableStateOf(prefs.getString("discord_checkpoint", "NOT TESTED") ?: "NOT TESTED") }
+    var discordTestStatus by discordTestStatusState
+    val discordNativeStatusState = remember { mutableStateOf("Native diagnostic: not started") }
+    var discordNativeStatus by discordNativeStatusState
+    val discordTestingState = remember { mutableStateOf(false) }
+    var discordTesting by discordTestingState
 
     LaunchedEffect(settings) {
         if (settings) {
@@ -1280,8 +1293,10 @@ fun RetroAlertsApp() {
             }
         }
     }
-    val connectedState =     var connected by remember { mutableStateOf(KeyVault.load(context) != null) }
-    val achievementsState =     var achievements by remember { mutableStateOf(emptyList<Achievement>()) }
+    val connectedState = remember { mutableStateOf(KeyVault.load(context) != null) }
+    var connected by connectedState
+    val achievementsState = remember { mutableStateOf(emptyList<Achievement>()) }
+    var achievements by achievementsState
     var recentAchievements by remember { mutableStateOf(emptyList<Achievement>()) }
     var roadmapScreen by remember { mutableStateOf(false) }
     var achievementRadarScreen by remember { mutableStateOf(false) }
@@ -1295,9 +1310,11 @@ fun RetroAlertsApp() {
     var backlog by remember { mutableStateOf(loadBacklog(context)) }
     var missableFlags by remember { mutableStateOf(loadMissableFlags(context)) }
     var backlogFilter by remember { mutableStateOf("ALL") }
-    val statusState =     var status by remember { mutableStateOf("READY, PLAYER?") }
+    val statusState = remember { mutableStateOf("READY, PLAYER?") }
+    var status by statusState
     var loading by remember { mutableStateOf(false) }
-    val notificationsState =     var notifications by remember { mutableStateOf(prefs.getBoolean("notifications", false)) }
+    val notificationsState = remember { mutableStateOf(prefs.getBoolean("notifications", false)) }
+    var notifications by notificationsState
     var settingsTab by remember { mutableIntStateOf(prefs.getInt("settings_tab", 0).coerceIn(0, 3)) }
     var selectedTheme by remember {
         mutableIntStateOf(prefs.getInt("selected_theme", 0).coerceIn(0, themes.lastIndex))
