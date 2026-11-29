@@ -2508,11 +2508,8 @@ fun RetroAlertsApp() {
                             closeSettings = { settings = false },
                             refreshAccount = { refresh() }
                         )
-                    }                    }
+                    }
                 }
-            }
-
-            }
             }
 
             Spacer(Modifier.height(2.dp))
@@ -2861,8 +2858,8 @@ private fun ConnectionsSettingsTab(
                                     KeyVault.save(context, apiKey.trim())
                                     apiKey = ""
                                     connected = true
-                                    settings = false
-                                    refresh()
+                                    closeSettings()
+                                    refreshAccount()
                                 } catch (_: Exception) {
                                     status = "COULD NOT SAVE KEY"
                                 }
