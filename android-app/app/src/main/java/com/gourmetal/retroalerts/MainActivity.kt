@@ -2635,6 +2635,82 @@ private fun NotificationStyleEditor(
 }
 
 @Composable
+@Composable
+private fun DiscordActivityStyleEditor(
+    theme: AppTheme,
+    selectedLayout: String,
+    onLayoutSelected: (String, String) -> Unit
+) {
+    val layouts = listOf(
+        Triple("REGULAR", "Regular", "Original game activity with console information"),
+        Triple("MINIMAL", "Minimal", "Game title only; hides the secondary console line"),
+        Triple("DETAILED", "Detailed", "Console plus playing or paused status"),
+        Triple("CONSOLE", "Console-focused", "Emphasizes which system the game is running on")
+    )
+    val previewStatus = when (selectedLayout) {
+        "MINIMAL" -> ""
+        "DETAILED" -> "Game Boy Advance • Playing"
+        "CONSOLE" -> "Playing on Game Boy Advance"
+        else -> "Game Boy Advance"
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text("DISCORD ACTIVITY STYLE EDITOR", color = theme.accent, fontWeight = FontWeight.Bold)
+        Text(
+            "Choose how your current game appears on your Discord profile. Preview updates as you select a style.",
+            color = theme.muted,
+            fontSize = 11.sp
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(theme.card, RoundedCornerShape(12.dp))
+                .border(1.dp, theme.accent.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text("PLAYING A GAME", color = theme.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.size(46.dp).background(theme.background, RoundedCornerShape(8.dp))
+                    .border(1.dp, theme.accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Text("🎮", fontSize = 25.sp) }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("The Minish Cap", color = theme.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (previewStatus.isNotBlank()) Text(previewStatus, color = theme.muted, fontSize = 10.sp)
+                    Text("00:42:18 elapsed", color = theme.muted.copy(alpha = 0.8f), fontSize = 9.sp)
+                }
+            }
+        }
+        layouts.forEach { (value, label, description) ->
+            val selected = selectedLayout == value
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .background(if (selected) theme.accent.copy(alpha = 0.13f) else theme.card, RoundedCornerShape(9.dp))
+                    .border(if (selected) 2.dp else 1.dp, if (selected) theme.accent else theme.muted.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                    .clickable { onLayoutSelected(value, label) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text(if (selected) "◉" else "○", color = theme.accent, fontSize = 18.sp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, color = theme.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(description, color = theme.muted, fontSize = 10.sp)
+                }
+                if (selected) Text("ACTIVE", color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Text(
+            "The preview is illustrative. Your live game title, artwork, and elapsed time continue to come from the connected player.",
+            color = theme.muted,
+            fontSize = 9.sp
+        )
+    }
+}
+
 private fun ConnectionsSettingsTab(
     context: Context,
     theme: AppTheme,
@@ -2725,58 +2801,14 @@ private fun ConnectionsSettingsTab(
                         fontSize = 10.sp
                     )
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
-                    Text("DISCORD ACTIVITY LAYOUT", color = theme.accent, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Switch between the original Discord activity and the new layouts at any time.",
-                        color = theme.muted,
-                        fontSize = 11.sp
-                    )
-                    Box(Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { discordLayoutMenuExpanded = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                when (discordPresenceLayout) {
-                                    "MINIMAL" -> "MINIMAL"
-                                    "DETAILED" -> "DETAILED"
-                                    "CONSOLE" -> "CONSOLE-FOCUSED"
-                                    else -> "REGULAR (ORIGINAL)"
-                                },
-                                color = theme.text
-                            )
+                    DiscordActivityStyleEditor(
+                        theme = theme,
+                        selectedLayout = discordPresenceLayout,
+                        onLayoutSelected = { value, label ->
+                            discordPresenceLayout = value
+                            prefs.edit().putString("discord_presence_layout", value).apply()
+                            status = "DISCORD LAYOUT SAVED • $label"
                         }
-                        DropdownMenu(
-                            expanded = discordLayoutMenuExpanded,
-                            onDismissRequest = { discordLayoutMenuExpanded = false }
-                        ) {
-                            listOf(
-                                "REGULAR" to "Regular (original)",
-                                "MINIMAL" to "Minimal",
-                                "DETAILED" to "Detailed",
-                                "CONSOLE" to "Console-focused"
-                            ).forEach { (value, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        discordPresenceLayout = value
-                                        prefs.edit().putString("discord_presence_layout", value).apply()
-                                        discordLayoutMenuExpanded = false
-                                        status = "DISCORD LAYOUT SAVED • $label"
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        when (discordPresenceLayout) {
-                            "MINIMAL" -> "Shows the game title without the console line."
-                            "DETAILED" -> "Shows the console and whether the game is playing or paused."
-                            "CONSOLE" -> "Highlights the console in the activity status."
-                            else -> "Uses the original game title, Playing label, and console line."
-                        },
-                        color = theme.muted,
-                        fontSize = 10.sp
                     )
                     OutlinedTextField(
                         value = discordApplicationId,
