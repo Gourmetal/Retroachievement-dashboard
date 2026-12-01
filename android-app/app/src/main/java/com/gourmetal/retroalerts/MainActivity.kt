@@ -2635,7 +2635,6 @@ private fun NotificationStyleEditor(
 }
 
 @Composable
-@Composable
 private fun DiscordActivityStyleEditor(
     theme: AppTheme,
     selectedLayout: String,
@@ -2711,6 +2710,7 @@ private fun DiscordActivityStyleEditor(
     }
 }
 
+@Composable
 private fun ConnectionsSettingsTab(
     context: Context,
     theme: AppTheme,
