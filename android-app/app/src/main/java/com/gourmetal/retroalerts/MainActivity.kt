@@ -2447,65 +2447,14 @@ fun RetroAlertsApp() {
                         })
                     }
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
-                    Text("NOTIFICATION STYLE", color = theme.accent, fontWeight = FontWeight.Black)
-                    Text("Choose how achievement alerts appear on your device.", color = theme.muted, fontSize = 10.sp)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            "CLASSIC" to "Classic",
-                            "COMPACT" to "Compact",
-                            "EXPANDED" to "Expanded artwork",
-                            "PIXEL" to "Pixel arcade"
-                        ).forEach { (value, label) ->
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .background(if (achievementNotificationStyle == value) theme.card else theme.background, RoundedCornerShape(9.dp))
-                                    .border(if (achievementNotificationStyle == value) 2.dp else 1.dp, if (achievementNotificationStyle == value) theme.accent else theme.muted.copy(alpha = 0.3f), RoundedCornerShape(9.dp))
-                                    .clickable {
-                                        achievementNotificationStyle = value
-                                        prefs.edit().putString("achievement_notification_style", value).apply()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(label, color = theme.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text(when (value) {
-                                        "COMPACT" -> "A short title with game and points"
-                                        "EXPANDED" -> "Showcase game artwork and full details"
-                                        "PIXEL" -> "Retro arcade lettering and layout"
-                                        else -> "The original achievement alert"
-                                    }, color = theme.muted, fontSize = 9.sp)
-                                }
-                                RadioButton(selected = achievementNotificationStyle == value, onClick = {
-                                    achievementNotificationStyle = value
-                                    prefs.edit().putString("achievement_notification_style", value).apply()
-                                }, colors = RadioButtonDefaults.colors(selectedColor = theme.accent))
-                            }
+                    NotificationStyleEditor(
+                        theme = theme,
+                        selectedStyle = achievementNotificationStyle,
+                        onStyleSelected = { value ->
+                            achievementNotificationStyle = value
+                            prefs.edit().putString("achievement_notification_style", value).apply()
                         }
-                    }
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(theme.card, RoundedCornerShape(10.dp))
-                            .border(1.dp, theme.accent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("LIVE PREVIEW", color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text(when (achievementNotificationStyle) {
-                            "COMPACT" -> "🏆 A Hero's Welcome"
-                            "PIXEL" -> "★ ACHIEVEMENT UNLOCKED ★"
-                            else -> "ACHIEVEMENT UNLOCKED"
-                        }, color = theme.text, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                        Text(when (achievementNotificationStyle) {
-                            "COMPACT" -> "The Minish Cap • 20 points"
-                            "PIXEL" -> "A HERO'S WELCOME • THE MINISH CAP"
-                            else -> "A Hero's Welcome • The Minish Cap"
-                        }, color = theme.text, fontSize = 11.sp)
-                        if (achievementNotificationStyle != "COMPACT") {
-                            Text(if (achievementNotificationStyle == "PIXEL") "20 PTS • HARDCORE" else "HARDCORE • 20 POINTS • RARE", color = theme.muted, fontSize = 9.sp)
-                            if (achievementNotificationStyle == "EXPANDED") Text("A sample expanded alert with game artwork and achievement details.", color = theme.muted, fontSize = 10.sp)
-                        }
-                    }
+                    )
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("NOTIFICATIONS", color = theme.accent, fontWeight = FontWeight.Black)
                     Text("Background check frequency", color = theme.muted, fontSize = 11.sp)
@@ -2619,6 +2568,71 @@ fun RetroAlertsApp() {
 }
 }
 
+
+@Composable
+private fun NotificationStyleEditor(
+    theme: AppTheme,
+    selectedStyle: String,
+    onStyleSelected: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("NOTIFICATION STYLE", color = theme.accent, fontWeight = FontWeight.Black)
+        Text("Choose how achievement alerts appear on your device.", color = theme.muted, fontSize = 10.sp)
+        listOf(
+            "CLASSIC" to "Classic",
+            "COMPACT" to "Compact",
+            "EXPANDED" to "Expanded artwork",
+            "PIXEL" to "Pixel arcade"
+        ).forEach { (value, label) ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(if (selectedStyle == value) theme.card else theme.background, RoundedCornerShape(9.dp))
+                    .border(if (selectedStyle == value) 2.dp else 1.dp, if (selectedStyle == value) theme.accent else theme.muted.copy(alpha = 0.3f), RoundedCornerShape(9.dp))
+                    .clickable { onStyleSelected(value) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, color = theme.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(when (value) {
+                        "COMPACT" -> "A short title with game and points"
+                        "EXPANDED" -> "Showcase game artwork and full details"
+                        "PIXEL" -> "Retro arcade lettering and layout"
+                        else -> "The original achievement alert"
+                    }, color = theme.muted, fontSize = 9.sp)
+                }
+                RadioButton(
+                    selected = selectedStyle == value,
+                    onClick = { onStyleSelected(value) },
+                    colors = RadioButtonDefaults.colors(selectedColor = theme.accent)
+                )
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth()
+                .background(theme.card, RoundedCornerShape(10.dp))
+                .border(1.dp, theme.accent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("LIVE PREVIEW", color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text(when (selectedStyle) {
+                "COMPACT" -> "🏆 A Hero's Welcome"
+                "PIXEL" -> "★ ACHIEVEMENT UNLOCKED ★"
+                else -> "ACHIEVEMENT UNLOCKED"
+            }, color = theme.text, fontWeight = FontWeight.Black, fontSize = 12.sp)
+            Text(when (selectedStyle) {
+                "COMPACT" -> "The Minish Cap • 20 points"
+                "PIXEL" -> "A HERO'S WELCOME • THE MINISH CAP"
+                else -> "A Hero's Welcome • The Minish Cap"
+            }, color = theme.text, fontSize = 11.sp)
+            if (selectedStyle != "COMPACT") {
+                Text(if (selectedStyle == "PIXEL") "20 PTS • HARDCORE" else "HARDCORE • 20 POINTS • RARE", color = theme.muted, fontSize = 9.sp)
+                if (selectedStyle == "EXPANDED") Text("A sample expanded alert with game artwork and achievement details.", color = theme.muted, fontSize = 10.sp)
+            }
+        }
+    }
+}
 
 @Composable
 private fun ConnectionsSettingsTab(
