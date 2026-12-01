@@ -925,19 +925,32 @@ class MainActivity : ComponentActivity() {
         val title = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Unknown game"
         val system = parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "RetroArch"
         val activityState = displayRetroArchSystem(system)
-        val layout = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString("discord_presence_layout", "REGULAR") ?: "REGULAR"
-        // REGULAR preserves the original Rich Presence exactly.
-        // The other layouts reuse the same native RPC fields, changing only the secondary line.
-        val presenceState = when (layout) {
-            "MINIMAL" -> ""
-            "DETAILED" -> "$activityState • $state"
-            "CONSOLE" -> "Playing on $activityState"
+        val preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (preferences.getBoolean("discord_privacy_hide_activity", false)) {
+            nativeUpdatePresence("", "", "")
+            recordDiscordCheckpoint("KOTLIN: Discord activity hidden by privacy setting")
+            return
+        }
+        val layout = preferences.getString("discord_presence_layout", "REGULAR") ?: "REGULAR"
+        val manualTitle = preferences.getString("discord_manual_game_title", "").orEmpty().trim()
+        val displayTitle = if (preferences.getBoolean("discord_manual_override_enabled", false) && manualTitle.isNotBlank()) manualTitle else title
+        val customStatus = preferences.getString("discord_custom_status", "").orEmpty().trim()
+        val accent = preferences.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT"
+        val themedSystem = when (accent) {
+            "GBA" -> "🟣 GBA • $activityState"
+            "DMG" -> "🟩 DMG • $activityState"
+            "ARCADE" -> "🕹️ ARCADE • $activityState"
             else -> activityState
         }
-        val artworkUrl = getSteamGridArtwork(this, title).orEmpty()
-        nativeUpdatePresence(title, presenceState, artworkUrl)
-        recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$title • system=$system • artwork=${if (artworkUrl.isBlank()) "none" else "found"}")
+        val presenceState = when (layout) {
+            "MINIMAL" -> ""
+            "DETAILED" -> "$themedSystem • $state"
+            "CONSOLE" -> "Playing on $themedSystem"
+            else -> themedSystem
+        }.let { base -> if (customStatus.isBlank()) base else if (base.isBlank()) customStatus else "$base • $customStatus" }
+        val artworkUrl = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) "" else getSteamGridArtwork(this, displayTitle).orEmpty()
+        nativeUpdatePresence(displayTitle, presenceState, artworkUrl)
+        recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$displayTitle • system=$system • artwork=${if (artworkUrl.isBlank()) "hidden/none" else "found"}")
     }
 
     fun testDiscordSdkClientCreation(applicationId: Long) {
@@ -2740,6 +2753,13 @@ private fun ConnectionsSettingsTab(
     var steamGridKeySaved by steamGridKeySavedState
     var discordPresenceLayout by discordPresenceLayoutState
     var discordLayoutMenuExpanded by discordLayoutMenuExpandedState
+    var discordCustomStatus by remember { mutableStateOf(prefs.getString("discord_custom_status", "") ?: "") }
+    var discordManualGameTitle by remember { mutableStateOf(prefs.getString("discord_manual_game_title", "") ?: "") }
+    var discordManualOverrideEnabled by remember { mutableStateOf(prefs.getBoolean("discord_manual_override_enabled", false)) }
+    var discordHideActivity by remember { mutableStateOf(prefs.getBoolean("discord_privacy_hide_activity", false)) }
+    var discordHideArtwork by remember { mutableStateOf(prefs.getBoolean("discord_privacy_hide_artwork", false)) }
+    var discordAccent by remember { mutableStateOf(prefs.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT") }
+    var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
     var discordApplicationId by discordApplicationIdState
     var discordTesting by discordTestingState
     var discordTestStatus by discordTestStatusState
@@ -2810,6 +2830,24 @@ private fun ConnectionsSettingsTab(
                             status = "DISCORD LAYOUT SAVED • $label"
                         }
                     )
+                    Text("RETRO ACTIVITY ACCENT", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text("Discord controls the actual activity card colors; these presets add a retro console identity to the status line.", color = theme.muted, fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("DEFAULT" to "Classic", "GBA" to "GBA", "DMG" to "Game Boy", "ARCADE" to "Arcade").forEach { (value, label) ->
+                            FilterChip(selected = discordAccent == value, onClick = { discordAccent = value; prefs.edit().putString("discord_activity_accent", value).apply() }, label = { Text(label, fontSize = 10.sp) })
+                        }
+                    }
+                    OutlinedTextField(value = discordCustomStatus, onValueChange = { discordCustomStatus = it.take(40); prefs.edit().putString("discord_custom_status", discordCustomStatus).apply() }, modifier = Modifier.fillMaxWidth(), label = { Text("Custom status text (40 characters)") }, singleLine = true)
+                    OutlinedTextField(value = discordManualGameTitle, onValueChange = { discordManualGameTitle = it.take(80); prefs.edit().putString("discord_manual_game_title", discordManualGameTitle).apply() }, modifier = Modifier.fillMaxWidth(), label = { Text("Manual game title override") }, singleLine = true)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("Use manual game title", color = theme.text, fontSize = 11.sp); Switch(checked = discordManualOverrideEnabled, onCheckedChange = { discordManualOverrideEnabled = it; prefs.edit().putBoolean("discord_manual_override_enabled", it).apply() }) }
+                    HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("ACTIVITY PRIVACY", color = theme.accent, fontWeight = FontWeight.Black)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("Hide all Discord activity", color = theme.text, fontSize = 11.sp); Switch(checked = discordHideActivity, onCheckedChange = { discordHideActivity = it; prefs.edit().putBoolean("discord_privacy_hide_activity", it).apply() }) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("Hide game artwork", color = theme.text, fontSize = 11.sp); Switch(checked = discordHideArtwork, onCheckedChange = { discordHideArtwork = it; prefs.edit().putBoolean("discord_privacy_hide_artwork", it).apply() }) }
+                    HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("SMART UPDATES & RECOVERY", color = theme.accent, fontWeight = FontWeight.Black)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("Automatic connection recovery", color = theme.text, fontSize = 11.sp); Switch(checked = discordAutoReconnect, onCheckedChange = { discordAutoReconnect = it; prefs.edit().putBoolean("discord_auto_reconnect", it).apply() }) }
+                    Text("The activity watcher retries client setup when a game is detected. It cannot bypass Discord sign-in or Android permissions.", color = theme.muted, fontSize = 9.sp)
                     OutlinedTextField(
                         value = discordApplicationId,
                         onValueChange = {
