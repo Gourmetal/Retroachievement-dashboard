@@ -1317,20 +1317,26 @@ fun RetroAlertsApp() {
         if (retroArchTarget == "MECOOL" && retroArchHost.isNotBlank()) {
             while (true) {
                 val activity = context as? MainActivity
-                if (activity != null && activity.isDiscordClientInitialized()) {
+                if (activity != null) {
                     try {
-                        val gameStatus = queryRetroArchStatus(retroArchHost.trim())
-                        if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
-                            activity.updateDiscordGamePresence(discordApplicationId.toLong(), gameStatus)
-                            retroArchTestStatus = gameStatus
-                        } else if (gameStatus.startsWith("CONNECTED")) {
-                            retroArchTestStatus = gameStatus
+                        if (!activity.isDiscordClientInitialized() && prefs.getBoolean("discord_auto_reconnect", true)) {
+                            activity.ensureDiscordClient(discordApplicationId.toLong())
+                            retroArchTestStatus = "DISCORD CLIENT RECOVERED • WATCHING GAME"
+                        }
+                        if (activity.isDiscordClientInitialized()) {
+                            val gameStatus = queryRetroArchStatus(retroArchHost.trim())
+                            if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
+                                activity.updateDiscordGamePresence(discordApplicationId.toLong(), gameStatus)
+                                retroArchTestStatus = gameStatus
+                            } else if (gameStatus.startsWith("CONNECTED")) {
+                                retroArchTestStatus = gameStatus
+                            }
                         }
                     } catch (error: Exception) {
-                        android.util.Log.w("RetroAlertsDiscord", "RetroArch presence polling failed: ${error.message}")
+                        android.util.Log.w("RetroAlertsDiscord", "RetroArch presence polling/recovery failed: ${error.message}")
                     }
                 }
-                delay(15000)
+                delay(if (prefs.getBoolean("discord_smart_updates", true)) 10000 else 15000)
             }
         }
     }
