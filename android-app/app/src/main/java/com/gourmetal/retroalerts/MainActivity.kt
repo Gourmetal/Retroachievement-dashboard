@@ -583,13 +583,32 @@ private suspend fun notifyAchievement(context: Context, item: Achievement) {
     val art = gameBitmap ?: badgeBitmap
     val titleLine = item.title + rarityLabel
 
-    val builder = NotificationCompat.Builder(context, CHANNEL)
-        .setSmallIcon(R.drawable.notification_icon)
-        .setContentTitle("ACHIEVEMENT UNLOCKED")
-        .setContentText("$titleLine • ${item.game}")
-        .setSubText("$mode • ${item.points} POINTS")
-        .setStyle(
-            if (art != null) {
+    val notificationStyle = context.getSharedPreferences(PREFS, 0)
+        .getString("achievement_notification_style", "CLASSIC") ?: "CLASSIC"
+    val notificationTitle: String
+    val notificationText: String
+    val notificationSubText: String
+    val notificationContentStyle: NotificationCompat.Style
+    when (notificationStyle) {
+        "COMPACT" -> {
+            notificationTitle = "🏆 ${item.title}"
+            notificationText = "${item.game} • ${item.points} points"
+            notificationSubText = mode
+            notificationContentStyle = NotificationCompat.BigTextStyle()
+                .bigText("${item.game}\n${item.points} points • $mode${if (rarityLabel.isNotEmpty()) "\n$rarityLabel" else ""}")
+        }
+        "PIXEL" -> {
+            notificationTitle = "★ ACHIEVEMENT UNLOCKED ★"
+            notificationText = "${item.title.uppercase()} • ${item.game.uppercase()}"
+            notificationSubText = "${item.points} PTS • $mode"
+            notificationContentStyle = NotificationCompat.BigTextStyle()
+                .bigText("${item.title.uppercase()}\n${item.game.uppercase()} • ${item.points} PTS\n${item.description}")
+        }
+        else -> {
+            notificationTitle = "ACHIEVEMENT UNLOCKED"
+            notificationText = "$titleLine • ${item.game}"
+            notificationSubText = "$mode • ${item.points} POINTS"
+            notificationContentStyle = if (notificationStyle == "EXPANDED" && art != null) {
                 NotificationCompat.BigPictureStyle()
                     .bigPicture(art)
                     .bigLargeIcon(badgeBitmap)
@@ -597,7 +616,15 @@ private suspend fun notifyAchievement(context: Context, item: Achievement) {
             } else {
                 NotificationCompat.BigTextStyle().bigText("$titleLine\n$details")
             }
-        )
+        }
+    }
+
+    val builder = NotificationCompat.Builder(context, CHANNEL)
+        .setSmallIcon(R.drawable.notification_icon)
+        .setContentTitle(notificationTitle)
+        .setContentText(notificationText)
+        .setSubText(notificationSubText)
+        .setStyle(notificationContentStyle)
         .setContentIntent(pending)
         .setAutoCancel(true)
         .setColor(accent)
@@ -1223,6 +1250,7 @@ fun RetroAlertsApp() {
     var messages by remember { mutableStateOf(loadMessages(context)) }
     var inboxRefresh by remember { mutableIntStateOf(0) }
     var retroSounds by remember { mutableStateOf(prefs.getBoolean("retro_sounds", true)) }
+    var achievementNotificationStyle by remember { mutableStateOf(prefs.getString("achievement_notification_style", "CLASSIC") ?: "CLASSIC") }
     var messageSearch by remember { mutableStateOf("") }
     var messageFilter by remember { mutableStateOf("ALL") }
     var selectedGame by remember { mutableStateOf<String?>(null) }
@@ -2417,6 +2445,66 @@ fun RetroAlertsApp() {
                             prefs.edit().putBoolean("retro_sounds", enabled).apply()
                             if (enabled) playRetroSound(context)
                         })
+                    }
+                    HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("NOTIFICATION STYLE", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text("Choose how achievement alerts appear on your device.", color = theme.muted, fontSize = 10.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "CLASSIC" to "Classic",
+                            "COMPACT" to "Compact",
+                            "EXPANDED" to "Expanded artwork",
+                            "PIXEL" to "Pixel arcade"
+                        ).forEach { (value, label) ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .background(if (achievementNotificationStyle == value) theme.card else theme.background, RoundedCornerShape(9.dp))
+                                    .border(if (achievementNotificationStyle == value) 2.dp else 1.dp, if (achievementNotificationStyle == value) theme.accent else theme.muted.copy(alpha = 0.3f), RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        achievementNotificationStyle = value
+                                        prefs.edit().putString("achievement_notification_style", value).apply()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(label, color = theme.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(when (value) {
+                                        "COMPACT" -> "A short title with game and points"
+                                        "EXPANDED" -> "Showcase game artwork and full details"
+                                        "PIXEL" -> "Retro arcade lettering and layout"
+                                        else -> "The original achievement alert"
+                                    }, color = theme.muted, fontSize = 9.sp)
+                                }
+                                RadioButton(selected = achievementNotificationStyle == value, onClick = {
+                                    achievementNotificationStyle = value
+                                    prefs.edit().putString("achievement_notification_style", value).apply()
+                                }, colors = RadioButtonDefaults.colors(selectedColor = theme.accent))
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(theme.card, RoundedCornerShape(10.dp))
+                            .border(1.dp, theme.accent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("LIVE PREVIEW", color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text(when (achievementNotificationStyle) {
+                            "COMPACT" -> "🏆 A Hero's Welcome"
+                            "PIXEL" -> "★ ACHIEVEMENT UNLOCKED ★"
+                            else -> "ACHIEVEMENT UNLOCKED"
+                        }, color = theme.text, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        Text(when (achievementNotificationStyle) {
+                            "COMPACT" -> "The Minish Cap • 20 points"
+                            "PIXEL" -> "A HERO'S WELCOME • THE MINISH CAP"
+                            else -> "A Hero's Welcome • The Minish Cap"
+                        }, color = theme.text, fontSize = 11.sp)
+                        if (achievementNotificationStyle != "COMPACT") {
+                            Text(if (achievementNotificationStyle == "PIXEL") "20 PTS • HARDCORE" else "HARDCORE • 20 POINTS • RARE", color = theme.muted, fontSize = 9.sp)
+                            if (achievementNotificationStyle == "EXPANDED") Text("A sample expanded alert with game artwork and achievement details.", color = theme.muted, fontSize = 10.sp)
+                        }
                     }
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("NOTIFICATIONS", color = theme.accent, fontWeight = FontWeight.Black)
