@@ -39,7 +39,7 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
 
         externalNativeBuild {
@@ -47,7 +47,7 @@ android {
                 cppFlags += listOf("-std=c++17")
             }
         }
-        versionCode = 19
+        versionCode = 20
         versionName = "0.8.0"
     }
 
@@ -58,14 +58,6 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    buildTypes {
-        getByName("debug") {
-            // Keep the diagnostic build alongside the user's existing app.
-            // This avoids uninstalling the installed app and losing its local data.
-            applicationIdSuffix = ".diagnostic"
-        }
     }
 
     buildFeatures {
