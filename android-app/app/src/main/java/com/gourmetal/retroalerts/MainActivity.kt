@@ -3065,11 +3065,11 @@ private fun ConnectionsSettingsTab(
                                     val activity = context as? MainActivity
                                     val discord = runCatching {
                                         if (activity == null) "Discord activity host unavailable"
-                                        else "Discord client: \${if (activity.isDiscordClientInitialized()) "INITIALIZED" else "NOT INITIALIZED"}\\nNative: \${activity.readDiscordNativeDiagnostic()}"
-                                    }.getOrElse { "Discord diagnostic failed: \${it.javaClass.simpleName}: \${it.message}" }
+                                        else "Discord client: ${if (activity.isDiscordClientInitialized()) "INITIALIZED" else "NOT INITIALIZED"}\nNative: ${activity.readDiscordNativeDiagnostic()}"
+                                    }.getOrElse { "Discord diagnostic failed: ${it.javaClass.simpleName}: ${it.message}" }
                                     val host = if (retroArchTarget == "PHONE") "127.0.0.1" else retroArchHost.trim()
-                                    val retro = if (retroArchTarget == "MECOOL" && host.isBlank()) "MECOOL host address is not configured" else runCatching { queryRetroArchStatus(host) }.getOrElse { "RetroArch check failed: \${it.javaClass.simpleName}: \${it.message}" }
-                                    diagnosticReport = "CHECKED \${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}\\nTarget: $retroArchTarget\\n$discord\\nRetroArch: $retro"
+                                    val retro = if (retroArchTarget == "MECOOL" && host.isBlank()) "MECOOL host address is not configured" else runCatching { queryRetroArchStatus(host) }.getOrElse { "RetroArch check failed: ${it.javaClass.simpleName}: ${it.message}" }
+                                    diagnosticReport = "CHECKED ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}\nTarget: $retroArchTarget\n$discord\nRetroArch: $retro"
                                     diagnosticsRunning = false
                                 }
                             },
