@@ -6,12 +6,12 @@
     "memberSince": "2021-11-25 20:36:47",
     "motto": "",
     "rank": null,
-    "totalRanked": 175021,
+    "totalRanked": 175117,
     "hardcorePoints": 1,
-    "softcorePoints": 982,
+    "softcorePoints": 983,
     "truePoints": 1
   },
-  "lastUpdated": "2026-12-01T01:27:26.807131+00:00",
+  "lastUpdated": "2026-12-02T01:39:16.973475+00:00",
   "games": [
     {
       "gameId": 744,
@@ -529,6 +529,226 @@
         "icon": "https://cdn2.steamgriddb.com/icon/81f89eda54f8e14777eddd0812aea85d.png"
       },
       "launchBoxSpine": "https://images.launchbox-app.com/fdc56a27-60dd-4150-b84b-1e08bdcbc9a8.jpg"
+    },
+    {
+      "gameId": 412,
+      "title": "Barbie: Super Model",
+      "console": "SNES/Super Famicom",
+      "earned": 1,
+      "hardcoreEarned": 0,
+      "total": 18,
+      "progress": 5.56,
+      "mode": "Softcore",
+      "lastPlayed": "",
+      "boxArt": "https://retroachievements.org/Images/053617.png",
+      "achievements": [
+        {
+          "id": 39157,
+          "badgeName": "40225",
+          "title": "Finding Footing on the Catwalk",
+          "description": "Complete a round of practice mode. You're ready for the long stage and bright lights now!",
+          "points": 1,
+          "earned": true,
+          "dateEarned": "2026-12-01 23:05:30",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632917,
+          "badgeName": "721219",
+          "title": "All Dolled Up!",
+          "description": "Score a perfect bonus in the Makeup & Hair Salon minigame",
+          "points": 3,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 39161,
+          "badgeName": "40224",
+          "title": "Apple of Her Eye",
+          "description": "Complete the New York City stage. A big city for even bigger dreamers...",
+          "points": 10,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 39162,
+          "badgeName": "59981",
+          "title": "Barbie of All Trades",
+          "description": "Finish the game with 5,000 points or more",
+          "points": 10,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632911,
+          "badgeName": "721213",
+          "title": "Big Star in the Big Apple",
+          "description": "Collect 12 stars in New York City",
+          "points": 4,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632916,
+          "badgeName": "721218",
+          "title": "Dress for the Job You Want",
+          "description": "Score a perfect bonus in the Dressing Room minigame",
+          "points": 3,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 39158,
+          "badgeName": "40221",
+          "title": "Glitz and Glamor",
+          "description": "Complete the Hollywood stage. Stardom, here we come!",
+          "points": 5,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 39159,
+          "badgeName": "40222",
+          "title": "Harleys in Hawaii",
+          "description": "Complete the Hawaii stage. Island life just might be the life for me...",
+          "points": 10,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632915,
+          "badgeName": "721217",
+          "title": "Hey! I'm Struttin' Over Here!",
+          "description": "Complete New York without getting hit",
+          "points": 5,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 39163,
+          "badgeName": "59982",
+          "title": "I'm a Barbie Girl!",
+          "description": "Finish the game with 6,500 points or more",
+          "points": 25,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632913,
+          "badgeName": "721215",
+          "title": "Island Style Cruisin'",
+          "description": "Complete Hawaii without getting hit",
+          "points": 5,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632909,
+          "badgeName": "721211",
+          "title": "Seaside Skater",
+          "description": "Collect 12 stars in Hawaii",
+          "points": 4,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 39160,
+          "badgeName": "40223",
+          "title": "Skiing, Snow and Spotlights!",
+          "description": "Complete the Vail stage. Don't slip! We need you out there!",
+          "points": 10,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632908,
+          "badgeName": "721210",
+          "title": "Star Studded Streets",
+          "description": "Collect 12 stars in Hollywood",
+          "points": 4,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632912,
+          "badgeName": "721214",
+          "title": "Storied Stunt Driver",
+          "description": "Complete Hollywood without getting hit",
+          "points": 5,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632910,
+          "badgeName": "721212",
+          "title": "Strolling in a Snowy Settlement",
+          "description": "Collect 12 stars in Vail",
+          "points": 4,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632918,
+          "badgeName": "721220",
+          "title": "Supermodel",
+          "description": "Score a perfect bonus in the Runway minigame",
+          "points": 3,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 632914,
+          "badgeName": "721216",
+          "title": "The Journey of a Supermodel Begins with Ten Thousand Steps",
+          "description": "Complete Vail without getting hit",
+          "points": 5,
+          "earned": false,
+          "dateEarned": "",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        }
+      ],
+      "steamGridDB": {
+        "gameId": null,
+        "grid": "",
+        "hero": "",
+        "logo": "",
+        "icon": ""
+      },
+      "launchBoxSpine": "https://images.launchbox-app.com/ecdede88-06a2-4964-a17b-2b32834e2196.png"
     },
     {
       "gameId": 440,
@@ -21686,8 +21906,8 @@
   ],
   "recentAchievements": [],
   "stats": {
-    "gamesPlayed": 26,
-    "achievementsEarned": 188,
-    "achievementsTotal": 1918
+    "gamesPlayed": 27,
+    "achievementsEarned": 189,
+    "achievementsTotal": 1936
   }
 }
