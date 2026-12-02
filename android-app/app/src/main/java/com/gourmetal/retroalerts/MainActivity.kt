@@ -897,7 +897,7 @@ class MainActivity : ComponentActivity() {
         android.util.Log.i("RetroAlertsDiscord", safeStage)
     }
 
-    private fun ensureDiscordClient(applicationId: Long) {
+    fun ensureDiscordClient(applicationId: Long) {
         if (applicationId <= 0L) throw IllegalArgumentException("Invalid Discord Application ID")
         if (!discordContextReady) {
             throw IllegalStateException("Discord Android Activity initialization failed during app startup")
