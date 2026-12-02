@@ -2474,6 +2474,24 @@ fun RetroAlertsApp() {
                             prefs.edit().putString("achievement_notification_style", value).apply()
                         }
                     )
+                    OutlinedButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                scope.launch {
+                                    notifyAchievement(context, Achievement(
+                                        id = "retro-alerts-style-preview", game = "The Minish Cap",
+                                        title = "A Hero's Welcome", points = 20, hardcore = true,
+                                        date = "", description = "This is a sample achievement notification using your selected style.",
+                                        badgeName = "", gameId = "", gameIcon = ""
+                                    ))
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("SEND TEST ACHIEVEMENT NOTIFICATION", color = theme.text) }
+                    Text("Sends a real sample notification using the style currently selected above.", color = theme.muted, fontSize = 9.sp)
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("NOTIFICATIONS", color = theme.accent, fontWeight = FontWeight.Black)
                     Text("Background check frequency", color = theme.muted, fontSize = 11.sp)
@@ -2657,6 +2675,11 @@ private fun NotificationStyleEditor(
 private fun DiscordActivityStyleEditor(
     theme: AppTheme,
     selectedLayout: String,
+    previewTitle: String,
+    customStatus: String,
+    accent: String,
+    hideActivity: Boolean,
+    hideArtwork: Boolean,
     onLayoutSelected: (String, String) -> Unit
 ) {
     val layouts = listOf(
@@ -2665,12 +2688,19 @@ private fun DiscordActivityStyleEditor(
         Triple("DETAILED", "Detailed", "Console plus playing or paused status"),
         Triple("CONSOLE", "Console-focused", "Emphasizes which system the game is running on")
     )
-    val previewStatus = when (selectedLayout) {
-        "MINIMAL" -> ""
-        "DETAILED" -> "Game Boy Advance • Playing"
-        "CONSOLE" -> "Playing on Game Boy Advance"
+    val previewSystem = when (accent) {
+        "GBA" -> "🟣 GBA • Game Boy Advance"
+        "DMG" -> "🟩 DMG • Game Boy Advance"
+        "ARCADE" -> "🕹️ ARCADE • Game Boy Advance"
         else -> "Game Boy Advance"
     }
+    val previewBase = when (selectedLayout) {
+        "MINIMAL" -> ""
+        "DETAILED" -> "$previewSystem • PLAYING"
+        "CONSOLE" -> "Playing on $previewSystem"
+        else -> previewSystem
+    }
+    val previewStatus = if (customStatus.isBlank()) previewBase else if (previewBase.isBlank()) customStatus else "$previewBase • $customStatus"
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -2688,17 +2718,17 @@ private fun DiscordActivityStyleEditor(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text("PLAYING A GAME", color = theme.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(if (hideActivity) "ACTIVITY HIDDEN" else "LIVE ACTIVITY PREVIEW", color = theme.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     Modifier.size(46.dp).background(theme.background, RoundedCornerShape(8.dp))
                     .border(1.dp, theme.accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
-                ) { Text("🎮", fontSize = 25.sp) }
+                ) { Text(if (hideActivity || hideArtwork) "🔒" else "🎮", fontSize = 25.sp) }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("The Minish Cap", color = theme.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    if (previewStatus.isNotBlank()) Text(previewStatus, color = theme.muted, fontSize = 10.sp)
-                    Text("00:42:18 elapsed", color = theme.muted.copy(alpha = 0.8f), fontSize = 9.sp)
+                    Text(if (hideActivity) "Discord activity is hidden" else previewTitle, color = theme.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (!hideActivity && previewStatus.isNotBlank()) Text(previewStatus, color = theme.muted, fontSize = 10.sp)
+                    if (!hideActivity) Text(if (hideArtwork) "Artwork hidden by privacy setting" else "00:42:18 elapsed", color = theme.muted.copy(alpha = 0.8f), fontSize = 9.sp)
                 }
             }
         }
@@ -2722,7 +2752,7 @@ private fun DiscordActivityStyleEditor(
             }
         }
         Text(
-            "The preview is illustrative. Your live game title, artwork, and elapsed time continue to come from the connected player.",
+            "Preview reflects your selected layout, title override, accent, custom status, and privacy settings. Discord's actual card rendering is controlled by Discord.",
             color = theme.muted,
             fontSize = 9.sp
         )
@@ -2766,6 +2796,8 @@ private fun ConnectionsSettingsTab(
     var discordHideArtwork by remember { mutableStateOf(prefs.getBoolean("discord_privacy_hide_artwork", false)) }
     var discordAccent by remember { mutableStateOf(prefs.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT") }
     var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
+    var diagnosticReport by remember { mutableStateOf("No diagnostic run yet.") }
+    var diagnosticsRunning by remember { mutableStateOf(false) }
     var discordApplicationId by discordApplicationIdState
     var discordTesting by discordTestingState
     var discordTestStatus by discordTestStatusState
@@ -2830,6 +2862,11 @@ private fun ConnectionsSettingsTab(
                     DiscordActivityStyleEditor(
                         theme = theme,
                         selectedLayout = discordPresenceLayout,
+                        previewTitle = if (discordManualOverrideEnabled && discordManualGameTitle.isNotBlank()) discordManualGameTitle else "The Minish Cap",
+                        customStatus = discordCustomStatus,
+                        accent = discordAccent,
+                        hideActivity = discordHideActivity,
+                        hideArtwork = discordHideArtwork,
                         onLayoutSelected = { value, label ->
                             discordPresenceLayout = value
                             prefs.edit().putString("discord_presence_layout", value).apply()
@@ -3013,6 +3050,33 @@ private fun ConnectionsSettingsTab(
                         color = theme.muted,
                         fontSize = 10.sp
                     )
+                    Column(
+                        Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(10.dp)).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("CONNECTION DIAGNOSTICS", color = theme.accent, fontWeight = FontWeight.Black)
+                        Text("Run a local check of the Discord SDK and your selected RetroArch connection. The report stays on this device until you choose to share it.", color = theme.muted, fontSize = 10.sp)
+                        OutlinedButton(
+                            enabled = !diagnosticsRunning,
+                            onClick = {
+                                scope.launch {
+                                    diagnosticsRunning = true
+                                    diagnosticReport = "RUNNING CHECKS..."
+                                    val activity = context as? MainActivity
+                                    val discord = runCatching {
+                                        if (activity == null) "Discord activity host unavailable"
+                                        else "Discord client: \${if (activity.isDiscordClientInitialized()) "INITIALIZED" else "NOT INITIALIZED"}\\nNative: \${activity.readDiscordNativeDiagnostic()}"
+                                    }.getOrElse { "Discord diagnostic failed: \${it.javaClass.simpleName}: \${it.message}" }
+                                    val host = if (retroArchTarget == "PHONE") "127.0.0.1" else retroArchHost.trim()
+                                    val retro = if (retroArchTarget == "MECOOL" && host.isBlank()) "MECOOL host address is not configured" else runCatching { queryRetroArchStatus(host) }.getOrElse { "RetroArch check failed: \${it.javaClass.simpleName}: \${it.message}" }
+                                    diagnosticReport = "CHECKED \${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}\\nTarget: $retroArchTarget\\n$discord\\nRetroArch: $retro"
+                                    diagnosticsRunning = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (diagnosticsRunning) "CHECKING..." else "RUN CONNECTION DIAGNOSTICS") }
+                        Text(diagnosticReport, color = theme.muted, fontSize = 9.sp)
+                    }
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
 
                     Text("RETROACHIEVEMENTS ACCOUNT", color = theme.accent, fontWeight = FontWeight.Black)
