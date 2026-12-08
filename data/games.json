@@ -6,12 +6,12 @@
     "memberSince": "2021-11-25 20:36:47",
     "motto": "",
     "rank": null,
-    "totalRanked": 175707,
+    "totalRanked": 175799,
     "hardcorePoints": 1,
-    "softcorePoints": 983,
+    "softcorePoints": 1008,
     "truePoints": 1
   },
-  "lastUpdated": "2026-12-07T07:01:46.281068+00:00",
+  "lastUpdated": "2026-12-08T01:34:00.725101+00:00",
   "games": [
     {
       "gameId": 744,
@@ -18244,10 +18244,10 @@
       "gameId": 559,
       "title": "The Legend of Zelda: The Minish Cap",
       "console": "Game Boy Advance",
-      "earned": 57,
+      "earned": 58,
       "hardcoreEarned": 0,
       "total": 66,
-      "progress": 86.36,
+      "progress": 87.88,
       "mode": "Softcore",
       "lastPlayed": "",
       "boxArt": "https://retroachievements.org/Images/000156.png",
@@ -18293,6 +18293,17 @@
           "points": 5,
           "earned": true,
           "dateEarned": "2026-10-27 19:09:12",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 2198,
+          "badgeName": "155850",
+          "title": "Blue Jelly?!",
+          "description": "Defeat the Big Blue Chuchu without taking damage",
+          "points": 25,
+          "earned": true,
+          "dateEarned": "2026-12-08 01:18:51",
           "hardcore": false,
           "dateEarnedHardcore": ""
         },
@@ -18895,17 +18906,6 @@
           "badgeName": "155782",
           "title": "A Ray of Hope",
           "description": "Defeat the Gyorg Pair without taking damage",
-          "points": 25,
-          "earned": false,
-          "dateEarned": "",
-          "hardcore": false,
-          "dateEarnedHardcore": ""
-        },
-        {
-          "id": 2198,
-          "badgeName": "155850",
-          "title": "Blue Jelly?!",
-          "description": "Defeat the Big Blue Chuchu without taking damage",
           "points": 25,
           "earned": false,
           "dateEarned": "",
@@ -21907,7 +21907,7 @@
   "recentAchievements": [],
   "stats": {
     "gamesPlayed": 27,
-    "achievementsEarned": 189,
+    "achievementsEarned": 190,
     "achievementsTotal": 1936
   }
 }
