@@ -256,6 +256,38 @@ private object SteamGridKeyVault {
 }
 
 
+private object ArtworkUploadVault {
+    private const val ALIAS = "retro_alerts_artwork_upload_preset"
+    private const val PREF_KEY = "artwork_cloudinary_upload_preset_encrypted"
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build())
+        }.generateKey()
+    }
+
+    fun save(context: Context, value: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.iv + cipher.doFinal(value.toByteArray())
+        context.getSharedPreferences(PREFS, 0).edit()
+            .putString(PREF_KEY, Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
+    }
+
+    fun load(context: Context): String? = try {
+        val saved = context.getSharedPreferences(PREFS, 0).getString(PREF_KEY, null) ?: return null
+        val data = Base64.decode(saved, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data.copyOfRange(0, 12)))
+        String(cipher.doFinal(data.copyOfRange(12, data.size)))
+    } catch (_: Exception) { null }
+}
+
 private suspend fun getSteamGridArtwork(context: Context, title: String): String? =
     withContext(Dispatchers.IO) {
         val cleanTitle = title.trim()
@@ -2900,7 +2932,7 @@ private fun ConnectionsSettingsTab(
     var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
     var artworkGameTitle by remember { mutableStateOf("") }
     var artworkCloudName by remember { mutableStateOf(prefs.getString("artwork_cloudinary_cloud_name", "") ?: "") }
-    var artworkUploadPreset by remember { mutableStateOf(prefs.getString("artwork_cloudinary_upload_preset", "") ?: "") }
+    var artworkUploadPreset by remember { mutableStateOf(ArtworkUploadVault.load(context).orEmpty()) }
     var artworkUploadBusy by remember { mutableStateOf(false) }
     var artworkStatus by remember { mutableStateOf("No custom artwork uploaded in this session.") }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -3023,9 +3055,9 @@ private fun ConnectionsSettingsTab(
                         onClick = {
                             prefs.edit()
                                 .putString("artwork_cloudinary_cloud_name", artworkCloudName.trim())
-                                .putString("artwork_cloudinary_upload_preset", artworkUploadPreset.trim())
                                 .apply()
-                            artworkStatus = "ARTWORK HOST SETTINGS SAVED"
+                            ArtworkUploadVault.save(context, artworkUploadPreset.trim())
+                            artworkStatus = "ARTWORK HOST SETTINGS SAVED SECURELY"
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("SAVE ARTWORK HOST SETTINGS", color = theme.text) }
