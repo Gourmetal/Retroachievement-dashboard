@@ -380,6 +380,39 @@ private fun getCustomGameArtwork(context: Context, title: String): String? = try
     }
 } catch (_: Exception) { null }
 
+private fun localArtworkFile(context: Context, title: String): java.io.File? = try {
+    val key = customArtworkKey(title)
+    if (key.isBlank()) null else {
+        val filename = org.json.JSONObject(context.getSharedPreferences(PREFS, 0)
+            .getString("custom_game_artwork_local", "{}") ?: "{}").optString(key)
+        filename.takeIf { it.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)")) }
+            ?.let { java.io.File(java.io.File(context.filesDir, "custom-game-artwork"), it) }
+            ?.takeIf { it.isFile && it.length() > 0L }
+    }
+} catch (_: Exception) { null }
+
+private suspend fun saveLocalGameArtwork(context: Context, uri: Uri, title: String): String = withContext(Dispatchers.IO) {
+    require(title.isNotBlank()) { "Enter the game title first" }
+    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "image/jpeg"
+    require(mime in setOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG, or WebP image" }
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw java.io.IOException("Could not read the selected image")
+    require(bytes.isNotEmpty()) { "The selected image is empty" }
+    require(bytes.size <= 12 * 1024 * 1024) { "Choose an image smaller than 12 MB" }
+    val extension = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+    val filename = java.util.UUID.randomUUID().toString().replace("-", "") + ".$extension"
+    val directory = java.io.File(context.filesDir, "custom-game-artwork").apply { mkdirs() }
+    java.io.File(directory, filename).writeBytes(bytes)
+    val key = customArtworkKey(title)
+    val prefs = context.getSharedPreferences(PREFS, 0)
+    val mapping = org.json.JSONObject(prefs.getString("custom_game_artwork_local", "{}") ?: "{}")
+    val oldName = mapping.optString(key)
+    mapping.put(key, filename)
+    prefs.edit().putString("custom_game_artwork_local", mapping.toString()).apply()
+    if (oldName.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)"))) java.io.File(directory, oldName).delete()
+    filename
+}
+
 private fun saveCustomGameArtwork(context: Context, title: String, url: String) {
     val key = customArtworkKey(title)
     require(key.isNotBlank()) { "Enter a game title first" }
@@ -397,8 +430,14 @@ private fun removeCustomGameArtwork(context: Context, title: String): Boolean {
     val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
     val existed = artwork.has(key)
     artwork.remove(key)
-    prefs.edit().putString("custom_game_artwork", artwork.toString()).apply()
-    return existed
+    val local = org.json.JSONObject(prefs.getString("custom_game_artwork_local", "{}") ?: "{}")
+    val localName = local.optString(key)
+    local.remove(key)
+    prefs.edit().putString("custom_game_artwork", artwork.toString())
+        .putString("custom_game_artwork_local", local.toString()).apply()
+    if (localName.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)")))
+        java.io.File(java.io.File(context.filesDir, "custom-game-artwork"), localName).delete()
+    return existed || localName.isNotBlank()
 }
 
 private suspend fun uploadCustomArtwork(
@@ -2931,29 +2970,22 @@ private fun ConnectionsSettingsTab(
     var discordAccent by remember { mutableStateOf(prefs.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT") }
     var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
     var artworkGameTitle by remember { mutableStateOf("") }
-    var artworkCloudName by remember { mutableStateOf(prefs.getString("artwork_cloudinary_cloud_name", "") ?: "") }
-    var artworkUploadPreset by remember { mutableStateOf(ArtworkUploadVault.load(context).orEmpty()) }
     var artworkUploadBusy by remember { mutableStateOf(false) }
-    var artworkStatus by remember { mutableStateOf("No custom artwork uploaded in this session.") }
+    var artworkStatus by remember { mutableStateOf("Custom artwork is stored privately on this phone.") }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val title = artworkGameTitle.trim()
-            val cloud = artworkCloudName.trim()
-            val preset = artworkUploadPreset.trim()
             if (title.isBlank()) {
                 artworkStatus = "ENTER THE GAME TITLE FIRST"
-            } else if (cloud.isBlank() || preset.isBlank()) {
-                artworkStatus = "SAVE YOUR CLOUDINARY SETTINGS FIRST"
             } else {
                 scope.launch {
                     artworkUploadBusy = true
-                    artworkStatus = "UPLOADING ARTWORK..."
+                    artworkStatus = "SAVING ARTWORK ON THIS PHONE..."
                     try {
-                        val url = uploadCustomArtwork(context, uri, title, cloud, preset)
-                        saveCustomGameArtwork(context, title, url)
-                        artworkStatus = "CUSTOM ART SAVED • $title"
+                        saveLocalGameArtwork(context, uri, title)
+                        artworkStatus = "CUSTOM ART SAVED ON THIS PHONE • $title"
                     } catch (error: Exception) {
-                        artworkStatus = "UPLOAD FAILED • ${error.message ?: error.javaClass.simpleName}"
+                        artworkStatus = "SAVE FAILED • " + (error.message ?: error.javaClass.simpleName)
                     } finally {
                         artworkUploadBusy = false
                     }
@@ -3026,41 +3058,10 @@ private fun ConnectionsSettingsTab(
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("CUSTOM GAME ARTWORK & ROM HACKS", color = theme.accent, fontWeight = FontWeight.Black)
                     Text(
-                        "Upload a cover from your phone and bind it to the exact RetroArch game title. Custom art takes priority over SteamGridDB. Discord needs a public image URL, so uploads are hosted by your Cloudinary account.",
+                        "Choose a cover image from your phone and save it against the exact game or ROM-hack title. No hosting account, API key, or upload setup is needed. Your image stays private inside Retro Alerts on this phone. Discord still requires a publicly accessible image or a registered Discord asset, so this local cover does not replace Discord artwork yet.",
                         color = theme.muted,
                         fontSize = 10.sp
                     )
-                    OutlinedButton(
-                        onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cloudinary.com/console"))) }
-                                .onFailure { artworkStatus = "COULD NOT OPEN CLOUDINARY" }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("OPEN CLOUDINARY CONSOLE", color = theme.text) }
-                    OutlinedTextField(
-                        value = artworkCloudName,
-                        onValueChange = { artworkCloudName = it.trim() },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Cloudinary cloud name") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = artworkUploadPreset,
-                        onValueChange = { artworkUploadPreset = it.trim() },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Unsigned upload preset") },
-                        singleLine = true
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            prefs.edit()
-                                .putString("artwork_cloudinary_cloud_name", artworkCloudName.trim())
-                                .apply()
-                            ArtworkUploadVault.save(context, artworkUploadPreset.trim())
-                            artworkStatus = "ARTWORK HOST SETTINGS SAVED SECURELY"
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("SAVE ARTWORK HOST SETTINGS", color = theme.text) }
                     OutlinedTextField(
                         value = artworkGameTitle,
                         onValueChange = { artworkGameTitle = it.take(100) },
@@ -3070,12 +3071,11 @@ private fun ConnectionsSettingsTab(
                         singleLine = true
                     )
                     Button(
-                        enabled = !artworkUploadBusy && artworkGameTitle.isNotBlank() &&
-                            artworkCloudName.isNotBlank() && artworkUploadPreset.isNotBlank(),
+                        enabled = !artworkUploadBusy && artworkGameTitle.isNotBlank(),
                         onClick = { artworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (artworkUploadBusy) "UPLOADING..." else "CHOOSE & UPLOAD BOX ART")
+                        Text(if (artworkUploadBusy) "SAVING..." else "CHOOSE BOX ART FROM PHONE")
                     }
                     OutlinedButton(
                         enabled = artworkGameTitle.isNotBlank() && getCustomGameArtwork(context, artworkGameTitle) != null,
@@ -3086,11 +3086,6 @@ private fun ConnectionsSettingsTab(
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("REMOVE CUSTOM ART FOR THIS GAME", color = theme.text) }
                     Text(artworkStatus, color = if (artworkStatus.startsWith("CUSTOM ART SAVED")) theme.accent else theme.muted, fontSize = 10.sp)
-                    Text(
-                        "Cloudinary setup: create an unsigned upload preset restricted to image files. Uploaded covers are publicly reachable so Discord can display them. Keep the preset limited to image uploads and set a reasonable file-size limit.",
-                        color = theme.muted,
-                        fontSize = 9.sp
-                    )
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     DiscordActivityStyleEditor(
                         theme = theme,
