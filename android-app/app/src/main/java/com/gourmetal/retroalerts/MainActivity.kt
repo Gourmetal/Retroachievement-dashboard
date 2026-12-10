@@ -336,6 +336,108 @@ private suspend fun getSteamGridArtwork(context: Context, title: String): String
         }
     }
 
+private fun customArtworkKey(title: String): String =
+    title.trim().lowercase().replace(Regex("\\s+"), " ")
+
+private fun getCustomGameArtwork(context: Context, title: String): String? = try {
+    val key = customArtworkKey(title)
+    if (key.isBlank()) null else {
+        val saved = context.getSharedPreferences(PREFS, 0)
+            .getString("custom_game_artwork", "{}") ?: "{}"
+        org.json.JSONObject(saved).optString(key).takeIf { it.startsWith("https://") && it.length <= 300 }
+    }
+} catch (_: Exception) { null }
+
+private fun saveCustomGameArtwork(context: Context, title: String, url: String) {
+    val key = customArtworkKey(title)
+    require(key.isNotBlank()) { "Enter a game title first" }
+    require(url.startsWith("https://") && url.length <= 300) { "Artwork host returned an invalid image URL" }
+    val prefs = context.getSharedPreferences(PREFS, 0)
+    val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
+    artwork.put(key, url)
+    prefs.edit().putString("custom_game_artwork", artwork.toString()).apply()
+}
+
+private fun removeCustomGameArtwork(context: Context, title: String): Boolean {
+    val key = customArtworkKey(title)
+    if (key.isBlank()) return false
+    val prefs = context.getSharedPreferences(PREFS, 0)
+    val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
+    val existed = artwork.has(key)
+    artwork.remove(key)
+    prefs.edit().putString("custom_game_artwork", artwork.toString()).apply()
+    return existed
+}
+
+private suspend fun uploadCustomArtwork(
+    context: Context,
+    uri: Uri,
+    gameTitle: String,
+    cloudName: String,
+    uploadPreset: String
+): String = withContext(Dispatchers.IO) {
+    require(cloudName.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Enter a valid Cloudinary cloud name" }
+    require(uploadPreset.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Enter a valid unsigned upload preset name" }
+    require(gameTitle.isNotBlank()) { "Enter the game title" }
+
+    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "image/jpeg"
+    require(mime in setOf("image/jpeg", "image/png", "image/webp")) {
+        "Choose a JPG, PNG, or WebP image"
+    }
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw java.io.IOException("Could not read the selected image")
+    require(bytes.isNotEmpty()) { "The selected image is empty" }
+    require(bytes.size <= 12 * 1024 * 1024) { "Choose an image smaller than 12 MB" }
+
+    val slug = gameTitle.trim().lowercase()
+        .replace(Regex("[^a-z0-9]+"), "-").trim('-').take(48).ifBlank { "game-art" }
+    val extension = when (mime) {
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        else -> "jpg"
+    }
+    val boundary = "----RetroAlerts${System.currentTimeMillis()}"
+    val connection = (URL("https://api.cloudinary.com/v1_1/$cloudName/image/upload")
+        .openConnection() as HttpURLConnection)
+    try {
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 20000
+        connection.readTimeout = 45000
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        connection.setRequestProperty("Accept", "application/json")
+        java.io.DataOutputStream(connection.outputStream).use { output ->
+            fun field(name: String, value: String) {
+                output.writeBytes("--$boundary\r\n")
+                output.writeBytes("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
+                output.write(value.toByteArray(Charsets.UTF_8))
+                output.writeBytes("\r\n")
+            }
+            field("upload_preset", uploadPreset)
+            field("folder", "retro-alerts-game-art")
+            output.writeBytes("--$boundary\r\n")
+            output.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"$slug-${System.currentTimeMillis()}.$extension\"\r\n")
+            output.writeBytes("Content-Type: $mime\r\n\r\n")
+            output.write(bytes)
+            output.writeBytes("\r\n--$boundary--\r\n")
+            output.flush()
+        }
+        val code = connection.responseCode
+        val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) {
+            throw java.io.IOException("Cloudinary upload failed (HTTP $code): ${body.take(220)}")
+        }
+        val secureUrl = org.json.JSONObject(body).optString("secure_url")
+        require(secureUrl.startsWith("https://") && secureUrl.length <= 300) {
+            "Cloudinary did not return a usable secure image URL"
+        }
+        secureUrl
+    } finally {
+        connection.disconnect()
+    }
+}
+
 private fun parseAchievementList(json: JSONArray): List<Achievement> {
     val byId = linkedMapOf<String, Achievement>()
     for (i in 0 until json.length()) {
@@ -948,7 +1050,7 @@ class MainActivity : ComponentActivity() {
             "CONSOLE" -> "Playing on $themedSystem"
             else -> themedSystem
         }.let { base -> if (customStatus.isBlank()) base else if (base.isBlank()) customStatus else "$base • $customStatus" }
-        val artworkUrl = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) "" else getSteamGridArtwork(this, displayTitle).orEmpty()
+        val artworkUrl = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) "" else (getCustomGameArtwork(this, displayTitle) ?: getSteamGridArtwork(this, displayTitle).orEmpty())
         nativeUpdatePresence(displayTitle, presenceState, artworkUrl)
         recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$displayTitle • system=$system • artwork=${if (artworkUrl.isBlank()) "hidden/none" else "found"}")
     }
@@ -2796,6 +2898,37 @@ private fun ConnectionsSettingsTab(
     var discordHideArtwork by remember { mutableStateOf(prefs.getBoolean("discord_privacy_hide_artwork", false)) }
     var discordAccent by remember { mutableStateOf(prefs.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT") }
     var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
+    var artworkGameTitle by remember { mutableStateOf("") }
+    var artworkCloudName by remember { mutableStateOf(prefs.getString("artwork_cloudinary_cloud_name", "") ?: "") }
+    var artworkUploadPreset by remember { mutableStateOf(prefs.getString("artwork_cloudinary_upload_preset", "") ?: "") }
+    var artworkUploadBusy by remember { mutableStateOf(false) }
+    var artworkStatus by remember { mutableStateOf("No custom artwork uploaded in this session.") }
+    val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val title = artworkGameTitle.trim()
+            val cloud = artworkCloudName.trim()
+            val preset = artworkUploadPreset.trim()
+            if (title.isBlank()) {
+                artworkStatus = "ENTER THE GAME TITLE FIRST"
+            } else if (cloud.isBlank() || preset.isBlank()) {
+                artworkStatus = "SAVE YOUR CLOUDINARY SETTINGS FIRST"
+            } else {
+                scope.launch {
+                    artworkUploadBusy = true
+                    artworkStatus = "UPLOADING ARTWORK..."
+                    try {
+                        val url = uploadCustomArtwork(context, uri, title, cloud, preset)
+                        saveCustomGameArtwork(context, title, url)
+                        artworkStatus = "CUSTOM ART SAVED • $title"
+                    } catch (error: Exception) {
+                        artworkStatus = "UPLOAD FAILED • ${error.message ?: error.javaClass.simpleName}"
+                    } finally {
+                        artworkUploadBusy = false
+                    }
+                }
+            }
+        }
+    }
     var diagnosticReport by remember { mutableStateOf("No diagnostic run yet.") }
     var diagnosticsRunning by remember { mutableStateOf(false) }
     var discordApplicationId by discordApplicationIdState
@@ -2857,6 +2990,74 @@ private fun ConnectionsSettingsTab(
                         if (steamGridKeySaved) "STEAMGRIDDB KEY STORED ON THIS PHONE" else "STEAMGRIDDB KEY NOT SET",
                         color = if (steamGridKeySaved) theme.accent else theme.muted,
                         fontSize = 10.sp
+                    )
+                    HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("CUSTOM GAME ARTWORK & ROM HACKS", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text(
+                        "Upload a cover from your phone and bind it to the exact RetroArch game title. Custom art takes priority over SteamGridDB. Discord needs a public image URL, so uploads are hosted by your Cloudinary account.",
+                        color = theme.muted,
+                        fontSize = 10.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cloudinary.com/console"))) }
+                                .onFailure { artworkStatus = "COULD NOT OPEN CLOUDINARY" }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("OPEN CLOUDINARY CONSOLE", color = theme.text) }
+                    OutlinedTextField(
+                        value = artworkCloudName,
+                        onValueChange = { artworkCloudName = it.trim() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Cloudinary cloud name") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = artworkUploadPreset,
+                        onValueChange = { artworkUploadPreset = it.trim() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Unsigned upload preset") },
+                        singleLine = true
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            prefs.edit()
+                                .putString("artwork_cloudinary_cloud_name", artworkCloudName.trim())
+                                .putString("artwork_cloudinary_upload_preset", artworkUploadPreset.trim())
+                                .apply()
+                            artworkStatus = "ARTWORK HOST SETTINGS SAVED"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("SAVE ARTWORK HOST SETTINGS", color = theme.text) }
+                    OutlinedTextField(
+                        value = artworkGameTitle,
+                        onValueChange = { artworkGameTitle = it.take(100) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Exact game / ROM hack title") },
+                        placeholder = { Text("Example: Pokémon Unbound") },
+                        singleLine = true
+                    )
+                    Button(
+                        enabled = !artworkUploadBusy && artworkGameTitle.isNotBlank() &&
+                            artworkCloudName.isNotBlank() && artworkUploadPreset.isNotBlank(),
+                        onClick = { artworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (artworkUploadBusy) "UPLOADING..." else "CHOOSE & UPLOAD BOX ART")
+                    }
+                    OutlinedButton(
+                        enabled = artworkGameTitle.isNotBlank() && getCustomGameArtwork(context, artworkGameTitle) != null,
+                        onClick = {
+                            val removed = removeCustomGameArtwork(context, artworkGameTitle)
+                            artworkStatus = if (removed) "CUSTOM ART REMOVED • STEAMGRIDDB FALLBACK RESTORED" else "NO CUSTOM ART FOUND FOR THIS TITLE"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("REMOVE CUSTOM ART FOR THIS GAME", color = theme.text) }
+                    Text(artworkStatus, color = if (artworkStatus.startsWith("CUSTOM ART SAVED")) theme.accent else theme.muted, fontSize = 10.sp)
+                    Text(
+                        "Cloudinary setup: create an unsigned upload preset restricted to image files. Uploaded covers are publicly reachable so Discord can display them. Keep the preset limited to image uploads and set a reasonable file-size limit.",
+                        color = theme.muted,
+                        fontSize = 9.sp
                     )
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     DiscordActivityStyleEditor(
