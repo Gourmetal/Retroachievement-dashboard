@@ -416,10 +416,14 @@ private suspend fun saveLocalGameArtwork(context: Context, uri: Uri, title: Stri
 private fun saveCustomGameArtwork(context: Context, title: String, url: String) {
     val key = customArtworkKey(title)
     require(key.isNotBlank()) { "Enter a game title first" }
-    require(url.startsWith("https://") && url.length <= 300) { "Artwork host returned an invalid image URL" }
+    val parsed = Uri.parse(url.trim())
+    require(parsed.scheme.equals("https", ignoreCase = true) &&
+        !parsed.host.isNullOrBlank() && parsed.userInfo == null && url.trim().length <= 300) {
+        "Paste a direct HTTPS image URL (maximum 300 characters)"
+    }
     val prefs = context.getSharedPreferences(PREFS, 0)
     val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
-    artwork.put(key, url)
+    artwork.put(key, url.trim())
     prefs.edit().putString("custom_game_artwork", artwork.toString()).apply()
 }
 
@@ -2970,8 +2974,9 @@ private fun ConnectionsSettingsTab(
     var discordAccent by remember { mutableStateOf(prefs.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT") }
     var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
     var artworkGameTitle by remember { mutableStateOf("") }
+    var artworkUrlInput by remember { mutableStateOf("") }
     var artworkUploadBusy by remember { mutableStateOf(false) }
-    var artworkStatus by remember { mutableStateOf("Custom artwork is stored privately on this phone.") }
+    var artworkStatus by remember { mutableStateOf("Add a direct HTTPS image URL to use custom art in Discord.") }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val title = artworkGameTitle.trim()
@@ -3058,7 +3063,7 @@ private fun ConnectionsSettingsTab(
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("CUSTOM GAME ARTWORK & ROM HACKS", color = theme.accent, fontWeight = FontWeight.Black)
                     Text(
-                        "Choose a cover image from your phone and save it against the exact game or ROM-hack title. No hosting account, API key, or upload setup is needed. Your image stays private inside Retro Alerts on this phone. Discord still requires a publicly accessible image or a registered Discord asset, so this local cover does not replace Discord artwork yet.",
+                        "Save a cover against the exact game title. A local phone image stays private and is for Retro Alerts; to show custom art in Discord, paste a direct HTTPS image URL from an image host below. Discord's Android SDK accepts image URLs for Rich Presence artwork.",
                         color = theme.muted,
                         fontSize = 10.sp
                     )
@@ -3077,6 +3082,27 @@ private fun ConnectionsSettingsTab(
                     ) {
                         Text(if (artworkUploadBusy) "SAVING..." else "CHOOSE BOX ART FROM PHONE")
                     }
+                    OutlinedTextField(
+                        value = artworkUrlInput,
+                        onValueChange = { artworkUrlInput = it.trim().take(300) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Hosted box-art direct image URL") },
+                        placeholder = { Text("https://.../game-cover.jpg") },
+                        singleLine = true
+                    )
+                    Button(
+                        enabled = !artworkUploadBusy && artworkGameTitle.isNotBlank() && artworkUrlInput.isNotBlank(),
+                        onClick = {
+                            try {
+                                saveCustomGameArtwork(context, artworkGameTitle, artworkUrlInput)
+                                artworkStatus = "DISCORD BOX ART URL SAVED • $artworkGameTitle"
+                                artworkUrlInput = ""
+                            } catch (error: Exception) {
+                                artworkStatus = "URL NOT SAVED • " + (error.message ?: error.javaClass.simpleName)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("SAVE DISCORD BOX ART URL") }
                     OutlinedButton(
                         enabled = artworkGameTitle.isNotBlank() && (localArtworkFile(context, artworkGameTitle) != null || getCustomGameArtwork(context, artworkGameTitle) != null),
                         onClick = {
@@ -3085,7 +3111,7 @@ private fun ConnectionsSettingsTab(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("REMOVE CUSTOM ART FOR THIS GAME", color = theme.text) }
-                    Text(artworkStatus, color = if (artworkStatus.startsWith("CUSTOM ART SAVED")) theme.accent else theme.muted, fontSize = 10.sp)
+                    Text(artworkStatus, color = if (artworkStatus.startsWith("CUSTOM ART SAVED") || artworkStatus.startsWith("DISCORD BOX ART URL SAVED")) theme.accent else theme.muted, fontSize = 10.sp)
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     DiscordActivityStyleEditor(
                         theme = theme,
