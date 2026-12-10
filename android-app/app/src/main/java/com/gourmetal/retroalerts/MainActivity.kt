@@ -3078,7 +3078,7 @@ private fun ConnectionsSettingsTab(
                         Text(if (artworkUploadBusy) "SAVING..." else "CHOOSE BOX ART FROM PHONE")
                     }
                     OutlinedButton(
-                        enabled = artworkGameTitle.isNotBlank() && getCustomGameArtwork(context, artworkGameTitle) != null,
+                        enabled = artworkGameTitle.isNotBlank() && (localArtworkFile(context, artworkGameTitle) != null || getCustomGameArtwork(context, artworkGameTitle) != null),
                         onClick = {
                             val removed = removeCustomGameArtwork(context, artworkGameTitle)
                             artworkStatus = if (removed) "CUSTOM ART REMOVED • STEAMGRIDDB FALLBACK RESTORED" else "NO CUSTOM ART FOUND FOR THIS TITLE"
