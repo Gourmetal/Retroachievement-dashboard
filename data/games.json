@@ -6,12 +6,12 @@
     "memberSince": "2021-11-25 20:36:47",
     "motto": "",
     "rank": null,
-    "totalRanked": 176295,
+    "totalRanked": 176361,
     "hardcorePoints": 1,
-    "softcorePoints": 1033,
+    "softcorePoints": 1068,
     "truePoints": 1
   },
-  "lastUpdated": "2026-12-12T21:46:58.228087+00:00",
+  "lastUpdated": "2026-12-13T12:22:48.582848+00:00",
   "games": [
     {
       "gameId": 744,
@@ -18244,10 +18244,10 @@
       "gameId": 559,
       "title": "The Legend of Zelda: The Minish Cap",
       "console": "Game Boy Advance",
-      "earned": 59,
+      "earned": 61,
       "hardcoreEarned": 0,
       "total": 66,
-      "progress": 89.39,
+      "progress": 92.42,
       "mode": "Softcore",
       "lastPlayed": "",
       "boxArt": "https://retroachievements.org/Images/000156.png",
@@ -18271,6 +18271,17 @@
           "points": 5,
           "earned": true,
           "dateEarned": "2026-10-16 18:01:11",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
+          "id": 2257,
+          "badgeName": "155782",
+          "title": "A Ray of Hope",
+          "description": "Defeat the Gyorg Pair without taking damage",
+          "points": 25,
+          "earned": true,
+          "dateEarned": "2026-12-12 23:36:43",
           "hardcore": false,
           "dateEarnedHardcore": ""
         },
@@ -18880,6 +18891,17 @@
           "dateEarnedHardcore": ""
         },
         {
+          "id": 2059,
+          "badgeName": "155805",
+          "title": "These Aren't Lighter!",
+          "description": "Obtain the Light Arrows",
+          "points": 10,
+          "earned": true,
+          "dateEarned": "2026-12-12 22:03:01",
+          "hardcore": false,
+          "dateEarnedHardcore": ""
+        },
+        {
           "id": 1475,
           "badgeName": "155840",
           "title": "To Mend a Broken Heart",
@@ -18913,17 +18935,6 @@
           "dateEarnedHardcore": ""
         },
         {
-          "id": 2257,
-          "badgeName": "155782",
-          "title": "A Ray of Hope",
-          "description": "Defeat the Gyorg Pair without taking damage",
-          "points": 25,
-          "earned": false,
-          "dateEarned": "",
-          "hardcore": false,
-          "dateEarnedHardcore": ""
-        },
-        {
           "id": 2310,
           "badgeName": "155842",
           "title": "Carlov Medal",
@@ -18951,17 +18962,6 @@
           "title": "Stayin' Alive",
           "description": "Max out your Heart Containers at 20",
           "points": 25,
-          "earned": false,
-          "dateEarned": "",
-          "hardcore": false,
-          "dateEarnedHardcore": ""
-        },
-        {
-          "id": 2059,
-          "badgeName": "155805",
-          "title": "These Aren't Lighter!",
-          "description": "Obtain the Light Arrows",
-          "points": 10,
           "earned": false,
           "dateEarned": "",
           "hardcore": false,
@@ -21907,7 +21907,7 @@
   "recentAchievements": [],
   "stats": {
     "gamesPlayed": 27,
-    "achievementsEarned": 191,
+    "achievementsEarned": 193,
     "achievementsTotal": 1936
   }
 }
