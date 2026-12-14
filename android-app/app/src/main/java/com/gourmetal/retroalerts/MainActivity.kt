@@ -398,6 +398,7 @@ private fun saveCustomGameArtwork(context: Context, title: String, url: String) 
 private fun removeCustomGameArtwork(context: Context, title: String): Boolean {
     val key = customArtworkKey(title)
     if (key.isBlank()) return false
+    temporaryGameArtwork.remove(key)
     val prefs = context.getSharedPreferences(PREFS, 0)
     val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
     val existed = artwork.has(key)
@@ -442,17 +443,17 @@ private suspend fun uploadCustomArtwork(context: Context, uri: Uri, gameTitle: S
             connection.setRequestProperty("Accept", "text/plain")
             java.io.DataOutputStream(connection.outputStream).use { output ->
                 fun field(name: String, value: String) {
-                    output.writeBytes("--$boundary\\r\\n")
-                    output.writeBytes("Content-Disposition: form-data; name=\\"$name\\"\\r\\n\\r\\n")
+                    output.writeBytes("--$boundary\r\n")
+                    output.writeBytes("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
                     output.write(value.toByteArray(Charsets.UTF_8))
-                    output.writeBytes("\\r\\n")
+                    output.writeBytes("\r\n")
                 }
                 field("reqtype", "fileupload")
-                output.writeBytes("--$boundary\\r\\n")
-                output.writeBytes("Content-Disposition: form-data; name=\\"fileToUpload\\"; filename=\\"retro-alerts-art.$extension\\"\\r\\n")
-                output.writeBytes("Content-Type: $mime\\r\\n\\r\\n")
+                output.writeBytes("--$boundary\r\n")
+                output.writeBytes("Content-Disposition: form-data; name=\"fileToUpload\"; filename=\"retro-alerts-art.$extension\"\r\n")
+                output.writeBytes("Content-Type: $mime\r\n\r\n")
                 output.write(bytes)
-                output.writeBytes("\\r\\n--$boundary--\\r\\n")
+                output.writeBytes("\r\n--$boundary--\r\n")
                 output.flush()
             }
             val code = connection.responseCode
@@ -3107,7 +3108,6 @@ private fun ConnectionsSettingsTab(
     var discordAccent by remember { mutableStateOf(prefs.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT") }
     var discordAutoReconnect by remember { mutableStateOf(prefs.getBoolean("discord_auto_reconnect", true)) }
     var artworkGameTitle by remember { mutableStateOf("") }
-    var artworkUrlInput by remember { mutableStateOf("") }
     var artworkUploadBusy by remember { mutableStateOf(false) }
     var artworkStatus by remember { mutableStateOf("Choose box art and Retro Alerts will upload it automatically for Discord.") }
     var rememberArtworkForGame by remember { mutableStateOf(true) }
@@ -3243,27 +3243,6 @@ private fun ConnectionsSettingsTab(
                     ) {
                         Text(if (artworkUploadBusy) "SAVING..." else "CHOOSE BOX ART FROM PHONE")
                     }
-                    OutlinedTextField(
-                        value = artworkUrlInput,
-                        onValueChange = { artworkUrlInput = it.trim().take(300) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Hosted box-art direct image URL") },
-                        placeholder = { Text("https://.../game-cover.jpg") },
-                        singleLine = true
-                    )
-                    Button(
-                        enabled = !artworkUploadBusy && artworkGameTitle.isNotBlank() && artworkUrlInput.isNotBlank(),
-                        onClick = {
-                            try {
-                                saveCustomGameArtwork(context, artworkGameTitle, artworkUrlInput)
-                                artworkStatus = "DISCORD BOX ART URL SAVED • $artworkGameTitle"
-                                artworkUrlInput = ""
-                            } catch (error: Exception) {
-                                artworkStatus = "URL NOT SAVED • " + (error.message ?: error.javaClass.simpleName)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("SAVE DISCORD BOX ART URL") }
                     OutlinedButton(
                         enabled = artworkGameTitle.isNotBlank() && (localArtworkFile(context, artworkGameTitle) != null || getCustomGameArtwork(context, artworkGameTitle) != null),
                         onClick = {
