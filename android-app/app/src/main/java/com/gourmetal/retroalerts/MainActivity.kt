@@ -1721,55 +1721,69 @@ fun RetroAlertsApp() {
                         Text("CHOOSE YOUR DESTINATION", color = theme.text,
                             fontWeight = FontWeight.Black, fontSize = 14.sp)
                     }
-                    val hubItems = listOf(
-                        Triple("HOME", "Recent unlocks and live account stats", "home"),
-                        Triple("GAME LIBRARY", "Browse games, search and filter your collection", "library"),
-                        Triple("ACHIEVEMENT RADAR", "Find your closest games to 100% completion", "radar"),
-                        Triple("TROPHY ROOM", "Achievement showcase and your trophy wall", "trophies"),
-                        Triple("HUNTING ASSISTANT", "Roadmaps, unlock conditions and missable flags", "roadmap"),
-                        Triple("SAVE POINT JOURNAL", "Record save points, progress and personal notes", "journal"),
-                        Triple("PLAYER PROFILE", "Your player card, stats and collections", "player"),
-                        Triple("GAMING WRAPPED", "Your playtime, favorite games and sessions", "wrapped"),
-                        Triple("BACKLOG MANAGER", "Track games you want to play or finish", "backlog"),
-                        Triple("ACHIEVEMENT WORLD MAP", "Explore your progress across four game-world regions", "worldmap"),
-                        Triple("GAME COLLECTION SHOWCASE", "A display shelf for your complete game collection", "showcase")
+                    val hubGroups = listOf(
+                        "OVERVIEW" to listOf(
+                            Triple("HOME", "Recent unlocks and account stats", "home"),
+                            Triple("PLAYER PROFILE", "Your player card and stats", "player"),
+                            Triple("GAMING WRAPPED", "Playtime, favorite games and sessions", "wrapped")
+                        ),
+                        "YOUR COLLECTION" to listOf(
+                            Triple("GAME LIBRARY", "Browse and search your games", "library"),
+                            Triple("COLLECTION SHOWCASE", "Display your game collection", "showcase"),
+                            Triple("BACKLOG", "Games you want to play or finish", "backlog")
+                        ),
+                        "ACHIEVEMENT TOOLS" to listOf(
+                            Triple("ACHIEVEMENT RADAR", "Find your next completion target", "radar"),
+                            Triple("TROPHY ROOM", "Browse unlocked achievements", "trophies"),
+                            Triple("HUNTING ASSISTANT", "Roadmaps and missable targets", "roadmap"),
+                            Triple("WORLD MAP", "Explore progress across game regions", "worldmap")
+                        ),
+                        "NOTES & ALERTS" to listOf(
+                            Triple("SAVE POINT JOURNAL", "Save progress notes and locations", "journal"),
+                            Triple("MESSAGES", "Your achievement alert inbox", "messages")
+                        )
                     )
-                    hubItems.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { item ->
-                                Column(
-                                    Modifier.weight(1f).heightIn(min = 108.dp)
-                                        .background(theme.card, RoundedCornerShape(7.dp))
-                                        .border(1.5.dp, theme.accent, RoundedCornerShape(7.dp))
-                                        .clickable {
-                                            hubScreen = false
-                                            settings = false
-                                            messagesScreen = false
-                                            dashboard = item.third == "library" || item.third == "trophies" || item.third == "journal" || item.third == "wrapped"
-                                            dashboardSection = item.third
-                                            librarySearch = ""
-                                            playerScreen = item.third == "player"
-                                            roadmapScreen = item.third == "roadmap"
-                                            achievementRadarScreen = item.third == "radar"
-                                            backlogScreen = item.third == "backlog"
-                                            achievementWorldMapScreen = item.third == "worldmap"
-                                            collectionShowcaseScreen = item.third == "showcase"
-                                            if (item.third == "home") {
-                                                dashboard = false; playerScreen = false
-                                                roadmapScreen = false; achievementRadarScreen = false; backlogScreen = false
-                                                achievementWorldMapScreen = false; collectionShowcaseScreen = false
+                    hubGroups.forEach { (groupTitle, groupItems) ->
+                        Text(groupTitle, color = theme.accent, fontWeight = FontWeight.Black,
+                            fontSize = 11.sp, letterSpacing = 1.2.sp)
+                        groupItems.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { item ->
+                                    Column(
+                                        Modifier.weight(1f).heightIn(min = 82.dp)
+                                            .background(theme.card, RoundedCornerShape(10.dp))
+                                            .border(1.dp, theme.accent.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                hubScreen = false
+                                                settings = false
+                                                messagesScreen = item.third == "messages"
+                                                dashboard = item.third == "library" || item.third == "trophies" || item.third == "journal" || item.third == "wrapped"
+                                                dashboardSection = item.third
+                                                librarySearch = ""
+                                                playerScreen = item.third == "player"
+                                                roadmapScreen = item.third == "roadmap"
+                                                achievementRadarScreen = item.third == "radar"
+                                                backlogScreen = item.third == "backlog"
+                                                achievementWorldMapScreen = item.third == "worldmap"
+                                                collectionShowcaseScreen = item.third == "showcase"
+                                                if (item.third == "home") {
+                                                    dashboard = false; playerScreen = false
+                                                    roadmapScreen = false; achievementRadarScreen = false; backlogScreen = false
+                                                    achievementWorldMapScreen = false; collectionShowcaseScreen = false
+                                                }
+                                                if (dashboard) status = "GOURME HUB • IN-APP EDITION"
+                                                if (messagesScreen) messages = loadMessages(context)
                                             }
-                                            if (dashboard) status = "GOURME HUB • IN-APP EDITION"
-                                        }
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
-                                    Text("▸ " + item.first, color = theme.accent,
-                                        fontWeight = FontWeight.Black, fontSize = 12.sp)
-                                    Text(item.second, color = theme.muted, fontSize = 10.sp)
+                                            .padding(11.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(item.first, color = theme.text,
+                                            fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text(item.second, color = theme.muted, fontSize = 9.sp)
+                                    }
                                 }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                     Text("${achievements.size} UNLOCKS • ${gameLibrary.size} GAMES IN YOUR LIBRARY",
@@ -2456,8 +2470,14 @@ fun RetroAlertsApp() {
 }}
                 }
             } else {
+                MaterialTheme(
+                    colorScheme = MaterialTheme.colorScheme.copy(
+                        onSurface = Color.White,
+                        onSurfaceVariant = Color.White
+                    )
+                ) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    val settingsTabs = listOf("APPEARANCE", "CONNECTIONS", "NOTIFICATIONS", "DATA & BACKUP")
+                    val settingsTabs = listOf("LOOK & FEEL", "CONNECTIONS", "ALERTS", "BACKUP")
                     ScrollableTabRow(
                         selectedTabIndex = settingsTab,
                         containerColor = theme.panel,
@@ -2765,6 +2785,7 @@ fun RetroAlertsApp() {
                             refreshAccount = { refresh() }
                         )
                     }
+                }
                 }
             }
 
