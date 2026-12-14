@@ -341,11 +341,14 @@ private fun customArtworkKey(title: String): String =
 
 private fun getCustomGameArtwork(context: Context, title: String): String? = try {
     val key = customArtworkKey(title)
-    if (key.isBlank()) null else temporaryGameArtwork[key]
-        ?: context.getSharedPreferences(PREFS, 0)
-            .getString("custom_game_artwork", "{}")
-            ?.let { org.json.JSONObject(it).optString(key) }
-            ?.takeIf { it.startsWith("https://") && it.length <= 300 }
+    if (key.isBlank()) null else {
+        if (temporaryGameArtwork.keys.any { it != key }) temporaryGameArtwork.clear()
+        temporaryGameArtwork[key]
+            ?: context.getSharedPreferences(PREFS, 0)
+                .getString("custom_game_artwork", "{}")
+                ?.let { org.json.JSONObject(it).optString(key) }
+                ?.takeIf { it.startsWith("https://") && it.length <= 300 }
+    }
 } catch (_: Exception) { null }
 
 private fun localArtworkFile(context: Context, title: String): java.io.File? = try {
