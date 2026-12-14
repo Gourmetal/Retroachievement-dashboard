@@ -2826,8 +2826,6 @@ fun RetroAlertsApp() {
 
 
 @Composable
-
-@Composable
 private fun GamingWrappedScreen(context: Context, theme: AppTheme, refreshSnapshot: Int) {
     val sessions = RetroGameData.sessionHistory(context)
     val currentSession = RetroGameData.currentSession(context)
@@ -2959,6 +2957,7 @@ private fun GamingWrappedScreen(context: Context, theme: AppTheme, refreshSnapsh
 }
 
 
+@Composable
 private fun NotificationStyleEditor(
     theme: AppTheme,
     selectedStyle: String,
