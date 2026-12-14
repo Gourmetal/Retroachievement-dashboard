@@ -2449,94 +2449,7 @@ fun RetroAlertsApp() {
                             }
                         }
                     }
-                    "wrapped" -> {
-                        val refreshSnapshot = wrappedRefresh
-                        val sessions = RetroGameData.sessionHistory(context)
-                        val currentSession = RetroGameData.currentSession(context)
-                        val totalPlaytime = RetroGameData.totalRecordedMillis(context)
-                        val monthStart = java.util.Calendar.getInstance().apply {
-                            set(java.util.Calendar.DAY_OF_MONTH, 1)
-                            set(java.util.Calendar.HOUR_OF_DAY, 0)
-                            set(java.util.Calendar.MINUTE, 0)
-                            set(java.util.Calendar.SECOND, 0)
-                            set(java.util.Calendar.MILLISECOND, 0)
-                        }.timeInMillis
-                        var monthlyPlaytime = 0L
-                        for (i in 0 until sessions.length()) {
-                            val session = sessions.optJSONObject(i) ?: continue
-                            if (session.optLong("startedAt") >= monthStart) monthlyPlaytime += session.optLong("durationMs", 0L).coerceAtLeast(0L)
-                        }
-                        if (currentSession.optBoolean("active", false) && currentSession.optLong("startedAt") >= monthStart) {
-                            monthlyPlaytime += currentSession.optLong("durationMs", 0L).coerceAtLeast(0L)
-                        }
-                        val topGames = RetroGameData.topGames(context, 5)
-                        val recentSessions = (0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }.reversed().take(12)
-                        fun playtimeLabel(milliseconds: Long): String {
-                            val minutes = (milliseconds.coerceAtLeast(0L) / 60_000L)
-                            val hours = minutes / 60L
-                            val remainder = minutes % 60L
-                            return if (hours > 0L) "${hours}h ${remainder}m" else "${remainder}m"
-                        }
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("YOUR RETRO GAMING WRAPPED", color = theme.accent, fontWeight = FontWeight.Black)
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Stat("RECORDED TIME", playtimeLabel(totalPlaytime), Modifier.weight(1f), theme)
-                                Stat("THIS MONTH", playtimeLabel(monthlyPlaytime), Modifier.weight(1f), theme)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Stat("SESSIONS", (sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0).toString(), Modifier.weight(1f), theme)
-                                Stat("GAMES", RetroGameData.topGames(context, 100).size.toString(), Modifier.weight(1f), theme)
-                            }
-                            OutlinedButton(onClick = {
-                                val summary = buildString {
-                                    appendLine("🎮 MY RETRO ALERTS WRAPPED")
-                                    appendLine("Recorded playtime: ${playtimeLabel(totalPlaytime)}")
-                                    appendLine("This month: ${playtimeLabel(monthlyPlaytime)}")
-                                    appendLine("Sessions: ${sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0}")
-                                    appendLine()
-                                    appendLine("MOST-PLAYED GAMES")
-                                    topGames.forEachIndexed { index, item -> appendLine("${index + 1}. ${item.first} — ${playtimeLabel(item.second)}") }
-                                }
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "My Retro Alerts Gaming Wrapped")
-                                    putExtra(Intent.EXTRA_TEXT, summary)
-                                }
-                                context.startActivity(Intent.createChooser(send, "Share Gaming Wrapped"))
-                            }, modifier = Modifier.fillMaxWidth()) { Text("SHARE MY GAMING WRAPPED", color = theme.accent) }
-                            if (currentSession.optBoolean("active", false)) {
-                                Column(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(8.dp)).border(1.dp, theme.accent, RoundedCornerShape(8.dp)).padding(10.dp)) {
-                                    Text(if (currentSession.optBoolean("paused", false)) "SESSION PAUSED" else "NOW PLAYING", color = theme.accent, fontWeight = FontWeight.Black, fontSize = 10.sp)
-                                    Text(currentSession.optString("title", "Unknown game"), color = theme.text, fontWeight = FontWeight.Bold)
-                                    Text("${currentSession.optString("console")} • ${playtimeLabel(currentSession.optLong("durationMs"))}", color = theme.muted, fontSize = 10.sp)
-                                }
-                            }
-                            Text("MOST-PLAYED GAMES", color = theme.accent, fontWeight = FontWeight.Black)
-                            if (topGames.isEmpty()) {
-                                Text("Your playtime leaderboard will appear after Retro Alerts records your first RetroArch session. Keep the app watching your MECOOL while you play.", color = theme.muted, fontSize = 11.sp)
-                            } else {
-                                topGames.forEachIndexed { index, item ->
-                                    Row(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(7.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${index + 1}.", color = theme.accent, fontWeight = FontWeight.Black)
-                                        Text(item.first, Modifier.weight(1f).padding(start = 8.dp), color = theme.text, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                        Text(playtimeLabel(item.second), color = theme.accent, fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                            Text("RECENT SESSIONS", color = theme.accent, fontWeight = FontWeight.Black)
-                            if (recentSessions.isEmpty()) Text("Finished sessions will appear here. Sessions shorter than 10 seconds are ignored.", color = theme.muted, fontSize = 11.sp)
-                            recentSessions.forEach { session ->
-                                val date = java.text.SimpleDateFormat("MMM d • h:mm a", java.util.Locale.getDefault())
-                                    .format(java.util.Date(session.optLong("startedAt")))
-                                Column(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(7.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(session.optString("title", "Unknown game"), color = theme.text, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text("${session.optString("console")} • ${playtimeLabel(session.optLong("durationMs"))} • $date", color = theme.muted, fontSize = 9.sp)
-                                }
-                            }
-                            Text("LIVE SUMMARY • AUTO-REFRESH #$refreshSnapshot", color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Text("Playtime is counted from active RetroArch status checks while the app is watching your MECOOL. Long gaps are not counted as playtime.", color = theme.muted, fontSize = 9.sp)
-                        }
-                    }
+                    "wrapped" -> GamingWrappedScreen(context, theme, wrappedRefresh)
                     "journal" -> {
                         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("SAVE POINT JOURNAL", color = theme.accent, fontWeight = FontWeight.Black)
@@ -2913,6 +2826,139 @@ fun RetroAlertsApp() {
 
 
 @Composable
+
+@Composable
+private fun GamingWrappedScreen(context: Context, theme: AppTheme, refreshSnapshot: Int) {
+    val sessions = RetroGameData.sessionHistory(context)
+    val currentSession = RetroGameData.currentSession(context)
+    val totalPlaytime = RetroGameData.totalRecordedMillis(context)
+    val monthStart = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    var monthlyPlaytime = 0L
+    for (i in 0 until sessions.length()) {
+        val session = sessions.optJSONObject(i) ?: continue
+        if (session.optLong("startedAt") >= monthStart) {
+            monthlyPlaytime += session.optLong("durationMs", 0L).coerceAtLeast(0L)
+        }
+    }
+    if (currentSession.optBoolean("active", false) && currentSession.optLong("startedAt") >= monthStart) {
+        monthlyPlaytime += currentSession.optLong("durationMs", 0L).coerceAtLeast(0L)
+    }
+    val topGames = RetroGameData.topGames(context, 5)
+    val gameCount = RetroGameData.topGames(context, 100).size
+    val recentSessions = (0 until sessions.length())
+        .mapNotNull { sessions.optJSONObject(it) }.reversed().take(12)
+
+    fun playtimeLabel(milliseconds: Long): String {
+        val minutes = milliseconds.coerceAtLeast(0L) / 60_000L
+        val hours = minutes / 60L
+        val remainder = minutes % 60L
+        return if (hours > 0L) hours.toString() + "h " + remainder + "m" else remainder.toString() + "m"
+    }
+
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("YOUR RETRO GAMING WRAPPED", color = theme.accent, fontWeight = FontWeight.Black)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Stat("RECORDED TIME", playtimeLabel(totalPlaytime), Modifier.weight(1f), theme)
+            Stat("THIS MONTH", playtimeLabel(monthlyPlaytime), Modifier.weight(1f), theme)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Stat("SESSIONS", (sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0).toString(), Modifier.weight(1f), theme)
+            Stat("GAMES", gameCount.toString(), Modifier.weight(1f), theme)
+        }
+        OutlinedButton(onClick = {
+            val summary = buildString {
+                appendLine("🎮 MY RETRO ALERTS WRAPPED")
+                appendLine("Recorded playtime: " + playtimeLabel(totalPlaytime))
+                appendLine("This month: " + playtimeLabel(monthlyPlaytime))
+                appendLine("Sessions: " + (sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0))
+                appendLine()
+                appendLine("MOST-PLAYED GAMES")
+                topGames.forEachIndexed { index, item ->
+                    appendLine((index + 1).toString() + ". " + item.first + " — " + playtimeLabel(item.second))
+                }
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "My Retro Alerts Gaming Wrapped")
+                putExtra(Intent.EXTRA_TEXT, summary)
+            }
+            context.startActivity(Intent.createChooser(send, "Share Gaming Wrapped"))
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("SHARE MY GAMING WRAPPED", color = theme.accent)
+        }
+        if (currentSession.optBoolean("active", false)) {
+            Column(
+                Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(8.dp))
+                    .border(1.dp, theme.accent, RoundedCornerShape(8.dp)).padding(10.dp)
+            ) {
+                Text(
+                    if (currentSession.optBoolean("paused", false)) "SESSION PAUSED" else "NOW PLAYING",
+                    color = theme.accent, fontWeight = FontWeight.Black, fontSize = 10.sp
+                )
+                Text(currentSession.optString("title", "Unknown game"), color = theme.text, fontWeight = FontWeight.Bold)
+                Text(
+                    currentSession.optString("console") + " • " + playtimeLabel(currentSession.optLong("durationMs")),
+                    color = theme.muted, fontSize = 10.sp
+                )
+            }
+        }
+        Text("MOST-PLAYED GAMES", color = theme.accent, fontWeight = FontWeight.Black)
+        if (topGames.isEmpty()) {
+            Text(
+                "Your playtime leaderboard will appear after Retro Alerts records your first RetroArch session. Keep the app watching your MECOOL while you play.",
+                color = theme.muted, fontSize = 11.sp
+            )
+        } else {
+            topGames.forEachIndexed { index, item ->
+                Row(
+                    Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(7.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text((index + 1).toString() + ".", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text(
+                        item.first, Modifier.weight(1f).padding(start = 8.dp),
+                        color = theme.text, fontWeight = FontWeight.Bold, fontSize = 11.sp
+                    )
+                    Text(playtimeLabel(item.second), color = theme.accent, fontSize = 10.sp)
+                }
+            }
+        }
+        Text("RECENT SESSIONS", color = theme.accent, fontWeight = FontWeight.Black)
+        if (recentSessions.isEmpty()) {
+            Text("Finished sessions will appear here. Sessions shorter than 10 seconds are ignored.", color = theme.muted, fontSize = 11.sp)
+        }
+        recentSessions.forEach { session ->
+            val date = java.text.SimpleDateFormat("MMM d • h:mm a", java.util.Locale.getDefault())
+                .format(java.util.Date(session.optLong("startedAt")))
+            Column(
+                Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(7.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(session.optString("title", "Unknown game"), color = theme.text, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(
+                    session.optString("console") + " • " + playtimeLabel(session.optLong("durationMs")) + " • " + date,
+                    color = theme.muted, fontSize = 9.sp
+                )
+            }
+        }
+        Text("LIVE SUMMARY • AUTO-REFRESH #" + refreshSnapshot, color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Playtime is counted from active RetroArch status checks while the app is watching your MECOOL. Long gaps are not counted as playtime.",
+            color = theme.muted, fontSize = 9.sp
+        )
+    }
+}
+
+
 private fun NotificationStyleEditor(
     theme: AppTheme,
     selectedStyle: String,
