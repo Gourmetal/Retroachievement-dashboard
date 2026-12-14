@@ -127,15 +127,16 @@ internal object RetroGameData {
                 val gameKey = normalizeTitle(resolvedTitle) + "|" + normalizeTitle(console)
                 val sameGame = current.optBoolean("active", false) &&
                     current.optString("gameKey") == gameKey
-                if (sameGame) {
-                    val lastSeen = current.optLong("lastSeen", now)
-                    val gap = (now - lastSeen).coerceIn(0L, MAX_POLL_GAP_MS)
+                val lastSeen = current.optLong("lastSeen", now)
+                val pollGap = now - lastSeen
+                if (sameGame && pollGap in 0L..MAX_POLL_GAP_MS) {
                     if (!current.optBoolean("paused", false) && state == "PLAYING") {
-                        current.put("durationMs", current.optLong("durationMs", 0L) + gap)
+                        current.put("durationMs", current.optLong("durationMs", 0L) + pollGap)
                     }
                     current.put("lastSeen", now)
                     current.put("paused", state == "PAUSED")
                 } else {
+                    // A long gap means Retro Alerts was not watching; do not count it as playtime.
                     finishCurrent()
                     current.put("id", java.util.UUID.randomUUID().toString())
                         .put("gameKey", gameKey)
