@@ -707,6 +707,9 @@ private fun gameArtworkUrl(gameIcon: String): String? {
 }
 
 private suspend fun notifyAchievement(context: Context, item: Achievement) {
+    val notificationPrefs = context.getSharedPreferences(PREFS, 0)
+    val mutedGames = notificationPrefs.getStringSet("muted_game_notifications", emptySet()) ?: emptySet()
+    if (!notificationPrefs.getBoolean("notifications", true) || item.game in mutedGames) return
     if (Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(
             context, Manifest.permission.POST_NOTIFICATIONS
@@ -2783,6 +2786,25 @@ fun RetroAlertsApp() {
                     if (quietEnabled) {
                         OutlinedTextField(value = quietStart, onValueChange = { quietStart = it; prefs.edit().putString("quiet_start", it).apply() }, label = { Text("Quiet start (HH:mm)") }, singleLine = true)
                         OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it; prefs.edit().putString("quiet_end", it).apply() }, label = { Text("Quiet end (HH:mm)") }, singleLine = true)
+                    }
+                    HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("PER-GAME ACHIEVEMENT ALERTS", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text("Turn achievement notifications on or off for individual games without disabling the rest.", color = theme.muted, fontSize = 10.sp)
+                    val notificationGames = achievements.map { it.game }.filter { it.isNotBlank() }.distinct().sorted()
+                    if (notificationGames.isEmpty()) {
+                        Text("Game-specific controls appear after your achievement library has loaded.", color = theme.muted, fontSize = 10.sp)
+                    } else {
+                        notificationGames.forEach { game ->
+                            val muted = prefs.getStringSet("muted_game_notifications", emptySet())?.contains(game) == true
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(game, Modifier.weight(1f), color = theme.text, fontSize = 11.sp)
+                                Switch(checked = !muted, onCheckedChange = { enabled ->
+                                    val updated = prefs.getStringSet("muted_game_notifications", emptySet())?.toMutableSet() ?: mutableSetOf()
+                                    if (enabled) updated.remove(game) else updated.add(game)
+                                    prefs.edit().putStringSet("muted_game_notifications", updated).apply()
+                                })
+                            }
+                        }
                     }
                     } else if (settingsTab == 3) {
                     Text("FULL APP BACKUP", color = theme.accent, fontWeight = FontWeight.Black)
