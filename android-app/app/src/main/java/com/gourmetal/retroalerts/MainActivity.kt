@@ -3244,7 +3244,7 @@ private fun ConnectionsSettingsTab(
                         onClick = { artworkPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (artworkUploadBusy) "SAVING..." else "CHOOSE BOX ART FROM PHONE")
+                        Text(if (artworkUploadBusy) "UPLOADING..." else "CHOOSE BOX ART FROM PHONE")
                     }
                     OutlinedButton(
                         enabled = artworkGameTitle.isNotBlank() && (localArtworkFile(context, artworkGameTitle) != null || getCustomGameArtwork(context, artworkGameTitle) != null),
