@@ -3032,6 +3032,9 @@ private fun ConnectionsSettingsTab(
     var aliasDetectedTitle by remember { mutableStateOf("") }
     var aliasDisplayTitle by remember { mutableStateOf("") }
     var aliasStatus by remember { mutableStateOf("Create a clean display name for a ROM hack or alternate ROM filename.") }
+    var cloudNameInput by remember { mutableStateOf(prefs.getString("artwork_cloudinary_cloud_name", "") ?: "") }
+    var cloudPresetInput by remember { mutableStateOf(ArtworkUploadVault.load(context) ?: "") }
+    var cloudStatus by remember { mutableStateOf("Optional: connect Cloudinary once to send phone-selected artwork to Discord.") }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val title = artworkGameTitle.trim()
@@ -3043,7 +3046,15 @@ private fun ConnectionsSettingsTab(
                     artworkStatus = "SAVING ARTWORK ON THIS PHONE..."
                     try {
                         saveLocalGameArtwork(context, uri, title)
-                        artworkStatus = "CUSTOM ART SAVED ON THIS PHONE • $title"
+                        val cloudName = prefs.getString("artwork_cloudinary_cloud_name", "").orEmpty().trim()
+                        val uploadPreset = ArtworkUploadVault.load(context).orEmpty().trim()
+                        if (cloudName.isNotBlank() && uploadPreset.isNotBlank()) {
+                            val hostedUrl = uploadCustomArtwork(context, uri, title, cloudName, uploadPreset)
+                            saveCustomGameArtwork(context, title, hostedUrl)
+                            artworkStatus = "ARTWORK SAVED ON PHONE + HOSTED FOR DISCORD • $title"
+                        } else {
+                            artworkStatus = "CUSTOM ART SAVED ON THIS PHONE • ADD CLOUDINARY TO USE IT IN DISCORD"
+                        }
                     } catch (error: Exception) {
                         artworkStatus = "SAVE FAILED • " + (error.message ?: error.javaClass.simpleName)
                     } finally {
@@ -3118,10 +3129,25 @@ private fun ConnectionsSettingsTab(
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("CUSTOM GAME ARTWORK & ROM HACKS", color = theme.accent, fontWeight = FontWeight.Black)
                     Text(
-                        "Save a cover against the exact game title. A local phone image stays private and is for Retro Alerts; to show custom art in Discord, paste a direct HTTPS image URL from an image host below. Discord's Android SDK accepts image URLs for Rich Presence artwork.",
+                        "Use a hosted HTTPS image for Discord. You can paste an existing direct image URL or configure a Cloudinary unsigned upload preset once, then phone-selected box art will be hosted and attached to the matching game automatically.",
                         color = theme.muted,
                         fontSize = 10.sp
                     )
+                    Text("OPTIONAL CLOUDINARY SETUP", color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    OutlinedTextField(value = cloudNameInput, onValueChange = { cloudNameInput = it.trim().take(64) }, modifier = Modifier.fillMaxWidth(), label = { Text("Cloudinary cloud name") }, singleLine = true)
+                    OutlinedTextField(value = cloudPresetInput, onValueChange = { cloudPresetInput = it.trim().take(128) }, modifier = Modifier.fillMaxWidth(), label = { Text("Unsigned upload preset") }, singleLine = true)
+                    OutlinedButton(onClick = {
+                        try {
+                            require(cloudNameInput.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Enter a valid Cloudinary cloud name" }
+                            require(cloudPresetInput.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Enter a valid unsigned upload preset" }
+                            prefs.edit().putString("artwork_cloudinary_cloud_name", cloudNameInput).apply()
+                            ArtworkUploadVault.save(context, cloudPresetInput)
+                            cloudStatus = "CLOUDINARY READY • PHONE ART CAN BE HOSTED FOR DISCORD"
+                        } catch (error: Exception) {
+                            cloudStatus = "CLOUDINARY SETUP NOT SAVED • ${error.message}"
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("SAVE CLOUDINARY SETTINGS") }
+                    Text(cloudStatus, color = theme.muted, fontSize = 9.sp)
                     OutlinedTextField(
                         value = artworkGameTitle,
                         onValueChange = { artworkGameTitle = it.take(100) },
