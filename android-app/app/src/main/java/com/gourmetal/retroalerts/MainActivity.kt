@@ -969,20 +969,9 @@ private suspend fun queryRetroArchStatus(host: String, port: Int = 55355): Strin
                 val system = displayRetroArchSystem(match.groupValues[2])
                 val contentPath = match.groupValues[3].trim().trim('"')
                 val fileName = contentPath.substringAfterLast('/').substringAfterLast('\\')
-                // Strip ROM-set numbering and trailing region/dump tags such as (U) and (DCS).
-                val titleWithoutExtension = fileName.substringBeforeLast('.', fileName).trim()
-                val withoutRomNumber = titleWithoutExtension.replace(Regex("^\\s*\\d+\\s*[-_]\\s*"), "")
-                val withoutDumpTags = withoutRomNumber
-                    .replace(Regex("""(?:\s*[\(\[][^)\]]*[\)\]])+\s*$"""), "")
-                    .trim()
-                val smallWords = setOf("a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "via")
-                val title = withoutDumpTags.replace('_', ' ').replace(Regex("\\s+"), " ")
-                    .trim().split(' ').filter { it.isNotBlank() }
-                    .mapIndexed { index, word ->
-                        val lower = word.lowercase()
-                        if (index > 0 && lower in smallWords) lower
-                        else lower.replaceFirstChar { it.uppercase() }
-                    }.joinToString(" ")
+                // Keep meaningful ROM-hack/version labels (for example, "(v1.0.4)")
+                // while removing known region and dump tags such as "(U)" and "(DCS)".
+                val title = RetroGameData.cleanRomTitle(fileName)
                 if (title.isNotBlank()) {
                     val crc = match.groupValues[4].takeIf { it.isNotBlank() }
                     if (crc != null) "$state • $title • $system • CRC ${crc.uppercase()}"
@@ -1110,7 +1099,8 @@ class MainActivity : ComponentActivity() {
         }
         val layout = preferences.getString("discord_presence_layout", "REGULAR") ?: "REGULAR"
         val manualTitle = preferences.getString("discord_manual_game_title", "").orEmpty().trim()
-        val displayTitle = if (preferences.getBoolean("discord_manual_override_enabled", false) && manualTitle.isNotBlank()) manualTitle else title
+        val recognizedTitle = RetroGameData.resolveTitle(this, title)
+        val displayTitle = if (preferences.getBoolean("discord_manual_override_enabled", false) && manualTitle.isNotBlank()) manualTitle else recognizedTitle
         val customStatus = preferences.getString("discord_custom_status", "").orEmpty().trim()
         val accent = preferences.getString("discord_activity_accent", "DEFAULT") ?: "DEFAULT"
         val themedSystem = when (accent) {
@@ -1500,14 +1490,17 @@ fun RetroAlertsApp() {
                             activity.ensureDiscordClient(discordApplicationId.toLong())
                             retroArchTestStatus = "DISCORD CLIENT RECOVERED • WATCHING GAME"
                         }
-                        if (activity.isDiscordClientInitialized()) {
-                            val gameStatus = queryRetroArchStatus(retroArchHost.trim())
-                            if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
+                        val gameStatus = queryRetroArchStatus(retroArchHost.trim())
+                        // Record sessions independently of Discord initialization so Wrapped
+                        // remains useful even if Discord is disconnected or unavailable.
+                        RetroGameData.recordStatus(context, gameStatus)
+                        if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
+                            if (activity.isDiscordClientInitialized()) {
                                 activity.updateDiscordGamePresence(discordApplicationId.toLong(), gameStatus)
-                                retroArchTestStatus = gameStatus
-                            } else if (gameStatus.startsWith("CONNECTED")) {
-                                retroArchTestStatus = gameStatus
                             }
+                            retroArchTestStatus = gameStatus
+                        } else if (gameStatus.startsWith("CONNECTED")) {
+                            retroArchTestStatus = gameStatus
                         }
                     } catch (error: Exception) {
                         android.util.Log.w("RetroAlertsDiscord", "RetroArch presence polling/recovery failed: ${error.message}")
