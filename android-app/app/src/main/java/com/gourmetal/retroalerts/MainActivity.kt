@@ -1115,7 +1115,13 @@ class MainActivity : ComponentActivity() {
             "CONSOLE" -> "Playing on $themedSystem"
             else -> themedSystem
         }.let { base -> if (customStatus.isBlank()) base else if (base.isBlank()) customStatus else "$base • $customStatus" }
-        val artworkUrl = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) "" else (getCustomGameArtwork(this, displayTitle) ?: getSteamGridArtwork(this, displayTitle).orEmpty())
+        val artworkUrl = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) {
+            ""
+        } else {
+            getCustomGameArtwork(this, displayTitle)
+                ?: getSteamGridArtwork(this, displayTitle)
+                ?: "https://raw.githubusercontent.com/Gourmetal/Retroachievement-dashboard/6f06f75cf7b6db06dff53e775bde3f60dccc582a/app-icons/newGHicon.png"
+        }
         nativeUpdatePresence(displayTitle, presenceState, artworkUrl)
         recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$displayTitle • system=$system • artwork=${if (artworkUrl.isBlank()) "hidden/none" else "found"}")
     }
