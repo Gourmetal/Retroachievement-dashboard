@@ -1502,14 +1502,15 @@ fun RetroAlertsApp() {
                 val activity = context as? MainActivity
                 if (activity != null) {
                     try {
-                        if (!activity.isDiscordClientInitialized() && prefs.getBoolean("discord_auto_reconnect", true)) {
-                            activity.ensureDiscordClient(discordApplicationId.toLong())
-                            retroArchTestStatus = "DISCORD CLIENT RECOVERED • WATCHING GAME"
-                        }
                         val gameStatus = queryRetroArchStatus(retroArchHost.trim())
                         // Record sessions independently of Discord initialization so Wrapped
                         // remains useful even if Discord is disconnected or unavailable.
                         RetroGameData.recordStatus(context, gameStatus)
+                        if (!activity.isDiscordClientInitialized() && prefs.getBoolean("discord_auto_reconnect", true)) {
+                            runCatching { activity.ensureDiscordClient(discordApplicationId.toLong()) }
+                                .onSuccess { retroArchTestStatus = "DISCORD CLIENT RECOVERED • WATCHING GAME" }
+                                .onFailure { android.util.Log.w("RetroAlertsDiscord", "Discord recovery deferred: ${it.message}") }
+                        }
                         if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
                             if (activity.isDiscordClientInitialized()) {
                                 activity.updateDiscordGamePresence(discordApplicationId.toLong(), gameStatus)
@@ -2529,6 +2530,7 @@ fun RetroAlertsApp() {
                                     Text("${session.optString("console")} • ${playtimeLabel(session.optLong("durationMs"))} • $date", color = theme.muted, fontSize = 9.sp)
                                 }
                             }
+                            Text("LIVE SUMMARY • AUTO-REFRESH #$refreshSnapshot", color = theme.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Text("Playtime is counted from active RetroArch status checks while the app is watching your MECOOL. Long gaps are not counted as playtime.", color = theme.muted, fontSize = 9.sp)
                         }
                     }
