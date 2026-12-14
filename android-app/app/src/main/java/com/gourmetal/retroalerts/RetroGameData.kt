@@ -176,6 +176,74 @@ internal object RetroGameData {
         return total
     }
 
+    /**
+     * Export portable preferences and game history. AndroidKeyStore-encrypted credentials are
+     * intentionally excluded because their device-bound keys cannot be restored on another phone.
+     */
+    fun createBackup(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val portable = JSONObject()
+        val excluded = setOf("api_key", "steamgriddb_api_key", "artwork_cloudinary_upload_preset_encrypted")
+        prefs.all.forEach { (key, value) ->
+            if (key in excluded || value == null) return@forEach
+            val item = JSONObject()
+            when (value) {
+                is String -> item.put("type", "string").put("value", value)
+                is Boolean -> item.put("type", "boolean").put("value", value)
+                is Int -> item.put("type", "int").put("value", value)
+                is Long -> item.put("type", "long").put("value", value)
+                is Float -> item.put("type", "float").put("value", value.toDouble())
+                is Set<*> -> {
+                    val values = JSONArray()
+                    value.filterIsInstance<String>().forEach { values.put(it) }
+                    item.put("type", "string_set").put("value", values)
+                }
+                else -> return@forEach
+            }
+            portable.put(key, item)
+        }
+        return JSONObject()
+            .put("format", "retro-alerts-backup")
+            .put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+            .put("preferences", portable)
+            .toString()
+    }
+
+    fun restoreBackup(context: Context, raw: String): Int {
+        val root = JSONObject(raw)
+        require(root.optString("format") == "retro-alerts-backup" && root.optInt("version") == 1) {
+            "This is not a supported Retro Alerts backup"
+        }
+        val portable = root.optJSONObject("preferences")
+            ?: throw IllegalArgumentException("Backup does not contain preferences")
+        val excluded = setOf("api_key", "steamgriddb_api_key", "artwork_cloudinary_upload_preset_encrypted")
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        var restored = 0
+        val keys = portable.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key in excluded) continue
+            val item = portable.optJSONObject(key) ?: continue
+            when (item.optString("type")) {
+                "string" -> editor.putString(key, item.optString("value"))
+                "boolean" -> editor.putBoolean(key, item.optBoolean("value"))
+                "int" -> editor.putInt(key, item.optInt("value"))
+                "long" -> editor.putLong(key, item.optLong("value"))
+                "float" -> editor.putFloat(key, item.optDouble("value").toFloat())
+                "string_set" -> {
+                    val values = item.optJSONArray("value") ?: JSONArray()
+                    val set = (0 until values.length()).map { values.optString(it) }.toSet()
+                    editor.putStringSet(key, set)
+                }
+                else -> continue
+            }
+            restored++
+        }
+        editor.apply()
+        return restored
+    }
+
     fun topGames(context: Context, limit: Int = 5): List<Pair<String, Long>> {
         val totals = linkedMapOf<String, Long>()
         val history = sessionHistory(context)
