@@ -1423,6 +1423,7 @@ fun RetroAlertsApp() {
     var settings by remember { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(false) }
     var dashboardSection by remember { mutableStateOf("library") }
+    var wrappedRefresh by remember { mutableIntStateOf(0) }
     var librarySearch by remember { mutableStateOf("") }
     var journalEntries by remember { mutableStateOf(loadSaveJournal(context)) }
     var journalGame by remember { mutableStateOf("") }
@@ -1472,6 +1473,15 @@ fun RetroAlertsApp() {
     var discordNativeStatus by discordNativeStatusState
     val discordTestingState = remember { mutableStateOf(false) }
     var discordTesting by discordTestingState
+
+    LaunchedEffect(dashboard, dashboardSection) {
+        if (dashboard && dashboardSection == "wrapped") {
+            while (true) {
+                delay(10000)
+                wrappedRefresh++
+            }
+        }
+    }
 
     LaunchedEffect(settings) {
         if (settings) {
@@ -2436,9 +2446,25 @@ fun RetroAlertsApp() {
                         }
                     }
                     "wrapped" -> {
+                        val refreshSnapshot = wrappedRefresh
                         val sessions = RetroGameData.sessionHistory(context)
                         val currentSession = RetroGameData.currentSession(context)
                         val totalPlaytime = RetroGameData.totalRecordedMillis(context)
+                        val monthStart = java.util.Calendar.getInstance().apply {
+                            set(java.util.Calendar.DAY_OF_MONTH, 1)
+                            set(java.util.Calendar.HOUR_OF_DAY, 0)
+                            set(java.util.Calendar.MINUTE, 0)
+                            set(java.util.Calendar.SECOND, 0)
+                            set(java.util.Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                        var monthlyPlaytime = 0L
+                        for (i in 0 until sessions.length()) {
+                            val session = sessions.optJSONObject(i) ?: continue
+                            if (session.optLong("startedAt") >= monthStart) monthlyPlaytime += session.optLong("durationMs", 0L).coerceAtLeast(0L)
+                        }
+                        if (currentSession.optBoolean("active", false) && currentSession.optLong("startedAt") >= monthStart) {
+                            monthlyPlaytime += currentSession.optLong("durationMs", 0L).coerceAtLeast(0L)
+                        }
                         val topGames = RetroGameData.topGames(context, 5)
                         val recentSessions = (0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }.reversed().take(12)
                         fun playtimeLabel(milliseconds: Long): String {
@@ -2451,8 +2477,29 @@ fun RetroAlertsApp() {
                             Text("YOUR RETRO GAMING WRAPPED", color = theme.accent, fontWeight = FontWeight.Black)
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Stat("RECORDED TIME", playtimeLabel(totalPlaytime), Modifier.weight(1f), theme)
-                                Stat("SESSIONS", (sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0).toString(), Modifier.weight(1f), theme)
+                                Stat("THIS MONTH", playtimeLabel(monthlyPlaytime), Modifier.weight(1f), theme)
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Stat("SESSIONS", (sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0).toString(), Modifier.weight(1f), theme)
+                                Stat("GAMES", RetroGameData.topGames(context, 100).size.toString(), Modifier.weight(1f), theme)
+                            }
+                            OutlinedButton(onClick = {
+                                val summary = buildString {
+                                    appendLine("🎮 MY RETRO ALERTS WRAPPED")
+                                    appendLine("Recorded playtime: ${playtimeLabel(totalPlaytime)}")
+                                    appendLine("This month: ${playtimeLabel(monthlyPlaytime)}")
+                                    appendLine("Sessions: ${sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0}")
+                                    appendLine()
+                                    appendLine("MOST-PLAYED GAMES")
+                                    topGames.forEachIndexed { index, item -> appendLine("${index + 1}. ${item.first} — ${playtimeLabel(item.second)}") }
+                                }
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "My Retro Alerts Gaming Wrapped")
+                                    putExtra(Intent.EXTRA_TEXT, summary)
+                                }
+                                context.startActivity(Intent.createChooser(send, "Share Gaming Wrapped"))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("SHARE MY GAMING WRAPPED", color = theme.accent) }
                             if (currentSession.optBoolean("active", false)) {
                                 Column(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(8.dp)).border(1.dp, theme.accent, RoundedCornerShape(8.dp)).padding(10.dp)) {
                                     Text(if (currentSession.optBoolean("paused", false)) "SESSION PAUSED" else "NOW PLAYING", color = theme.accent, fontWeight = FontWeight.Black, fontSize = 10.sp)
