@@ -341,11 +341,11 @@ private fun customArtworkKey(title: String): String =
 
 private fun getCustomGameArtwork(context: Context, title: String): String? = try {
     val key = customArtworkKey(title)
-    if (key.isBlank()) null else {
-        val saved = context.getSharedPreferences(PREFS, 0)
-            .getString("custom_game_artwork", "{}") ?: "{}"
-        org.json.JSONObject(saved).optString(key).takeIf { it.startsWith("https://") && it.length <= 300 }
-    }
+    if (key.isBlank()) null else temporaryGameArtwork[key]
+        ?: context.getSharedPreferences(PREFS, 0)
+            .getString("custom_game_artwork", "{}")
+            ?.let { org.json.JSONObject(it).optString(key) }
+            ?.takeIf { it.startsWith("https://") && it.length <= 300 }
 } catch (_: Exception) { null }
 
 private fun localArtworkFile(context: Context, title: String): java.io.File? = try {
@@ -413,66 +413,6 @@ private fun removeCustomGameArtwork(context: Context, title: String): Boolean {
 }
 
 private val temporaryGameArtwork = java.util.concurrent.ConcurrentHashMap<String, String>()
-
-private fun customArtworkKey(title: String): String =
-    title.trim().lowercase().replace(Regex("\\s+"), " ")
-
-private fun getCustomGameArtwork(context: Context, title: String): String? = try {
-    val key = customArtworkKey(title)
-    if (key.isBlank()) null else temporaryGameArtwork[key]
-        ?: context.getSharedPreferences(PREFS, 0)
-            .getString("custom_game_artwork", "{}")
-            ?.let { org.json.JSONObject(it).optString(key) }
-            ?.takeIf { it.startsWith("https://") && it.length <= 300 }
-} catch (_: Exception) { null }
-
-private fun localArtworkFile(context: Context, title: String): java.io.File? = try {
-    val key = customArtworkKey(title)
-    if (key.isBlank()) null else {
-        val filename = org.json.JSONObject(context.getSharedPreferences(PREFS, 0)
-            .getString("custom_game_artwork_local", "{}") ?: "{}").optString(key)
-        filename.takeIf { it.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)")) }
-            ?.let { java.io.File(java.io.File(context.filesDir, "custom-game-artwork"), it) }
-            ?.takeIf { it.isFile && it.length() > 0L }
-    }
-} catch (_: Exception) { null }
-
-private suspend fun saveLocalGameArtwork(context: Context, uri: Uri, title: String): String = withContext(Dispatchers.IO) {
-    require(title.isNotBlank()) { "Enter the game title first" }
-    val mime = context.contentResolver.getType(uri)?.lowercase() ?: "image/jpeg"
-    require(mime in setOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG, or WebP image" }
-    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        ?: throw java.io.IOException("Could not read the selected image")
-    require(bytes.isNotEmpty()) { "The selected image is empty" }
-    require(bytes.size <= 12 * 1024 * 1024) { "Choose an image smaller than 12 MB" }
-    val extension = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
-    val filename = java.util.UUID.randomUUID().toString().replace("-", "") + ".$extension"
-    val directory = java.io.File(context.filesDir, "custom-game-artwork").apply { mkdirs() }
-    java.io.File(directory, filename).writeBytes(bytes)
-    val key = customArtworkKey(title)
-    val prefs = context.getSharedPreferences(PREFS, 0)
-    val mapping = org.json.JSONObject(prefs.getString("custom_game_artwork_local", "{}") ?: "{}")
-    val oldName = mapping.optString(key)
-    mapping.put(key, filename)
-    prefs.edit().putString("custom_game_artwork_local", mapping.toString()).apply()
-    if (oldName.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)"))) java.io.File(directory, oldName).delete()
-    filename
-}
-
-private fun saveCustomGameArtwork(context: Context, title: String, url: String) {
-    val key = customArtworkKey(title)
-    require(key.isNotBlank()) { "Enter a game title first" }
-    val parsed = Uri.parse(url.trim())
-    require(parsed.scheme.equals("https", ignoreCase = true) &&
-        !parsed.host.isNullOrBlank() && parsed.userInfo == null && url.trim().length <= 300) {
-        "The image host returned an invalid HTTPS URL"
-    }
-    val prefs = context.getSharedPreferences(PREFS, 0)
-    val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
-    artwork.put(key, url.trim())
-    prefs.edit().putString("custom_game_artwork", artwork.toString()).apply()
-    temporaryGameArtwork.remove(key)
-}
 
 private suspend fun uploadCustomArtwork(context: Context, uri: Uri, gameTitle: String): String =
     withContext(Dispatchers.IO) {
