@@ -2808,7 +2808,7 @@ fun RetroAlertsApp() {
                     }
                     } else if (settingsTab == 3) {
                     Text("FULL APP BACKUP", color = theme.accent, fontWeight = FontWeight.Black)
-                    Text("Exports settings, custom title aliases, artwork URL mappings, notification preferences and Gaming Wrapped session history. Device-encrypted API keys are intentionally excluded.", color = theme.muted, fontSize = 10.sp)
+                    Text("Exports settings, custom title aliases, hosted artwork URL mappings, notification preferences and Gaming Wrapped session history. Device-encrypted API keys and upload presets are excluded; phone-only image files remain on this device.", color = theme.muted, fontSize = 10.sp)
                     OutlinedButton(onClick = {
                         val payload = RetroGameData.createBackup(context)
                         val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "Retro Alerts Full Backup"); putExtra(Intent.EXTRA_TEXT, payload) }
@@ -3225,6 +3225,7 @@ private fun ConnectionsSettingsTab(
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("SAVE CLOUDINARY SETTINGS") }
                     Text(cloudStatus, color = theme.muted, fontSize = 9.sp)
+                    Text("DISCORD ARTWORK FALLBACK: custom hosted art → SteamGridDB → Retro Alerts logo. Local-only images are kept on this phone; configure Cloudinary to host them for Discord.", color = theme.muted, fontSize = 9.sp)
                     OutlinedTextField(
                         value = artworkGameTitle,
                         onValueChange = { artworkGameTitle = it.take(100) },
