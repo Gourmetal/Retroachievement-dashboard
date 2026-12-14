@@ -339,15 +339,19 @@ private suspend fun getSteamGridArtwork(context: Context, title: String): String
 private fun customArtworkKey(title: String): String =
     title.trim().lowercase().replace(Regex("\\s+"), " ")
 
-private fun getCustomGameArtwork(context: Context, title: String): String? = try {
-    val key = customArtworkKey(title)
-    if (key.isBlank()) null else {
-        if (temporaryGameArtwork.keys.any { it != key }) temporaryGameArtwork.clear()
-        temporaryGameArtwork[key]
-            ?: context.getSharedPreferences(PREFS, 0)
-                .getString("custom_game_artwork", "{}")
-                ?.let { org.json.JSONObject(it).optString(key) }
-                ?.takeIf { it.startsWith("https://") && it.length <= 300 }
+private fun getCustomGameArtwork(context: Context, vararg titles: String): String? = try {
+    // A ROM hack can have a raw filename, a cleaned title, and a user-facing alias.
+    // Check every equivalent title before falling back to SteamGridDB or the app icon.
+    val keys = titles.map(::customArtworkKey).filter { it.isNotBlank() }.distinct()
+    if (keys.isEmpty()) null else {
+        if (temporaryGameArtwork.keys.any { it !in keys }) temporaryGameArtwork.clear()
+        val saved = org.json.JSONObject(
+            context.getSharedPreferences(PREFS, 0).getString("custom_game_artwork", "{}") ?: "{}"
+        )
+        keys.firstNotNullOfOrNull { key ->
+            (temporaryGameArtwork[key] ?: saved.optString(key))
+                .takeIf { it.startsWith("https://") && it.length <= 300 }
+        }
     }
 } catch (_: Exception) { null }
 
@@ -1081,15 +1085,26 @@ class MainActivity : ComponentActivity() {
             "CONSOLE" -> "Playing on $themedSystem"
             else -> themedSystem
         }.let { base -> if (customStatus.isBlank()) base else if (base.isBlank()) customStatus else "$base • $customStatus" }
+        val customArtwork = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) null
+            else getCustomGameArtwork(this, displayTitle, title, RetroGameData.cleanRomTitle(title))
+        val steamGridArtwork = if (customArtwork == null &&
+            !preferences.getBoolean("discord_privacy_hide_artwork", false)) {
+            getSteamGridArtwork(this, displayTitle)
+        } else null
         val artworkUrl = if (preferences.getBoolean("discord_privacy_hide_artwork", false)) {
             ""
         } else {
-            getCustomGameArtwork(this, displayTitle)
-                ?: getSteamGridArtwork(this, displayTitle)
+            customArtwork ?: steamGridArtwork
                 ?: "https://raw.githubusercontent.com/Gourmetal/Retroachievement-dashboard/6f06f75cf7b6db06dff53e775bde3f60dccc582a/app-icons/newGHicon.png"
         }
         nativeUpdatePresence(displayTitle, presenceState, artworkUrl)
-        recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$displayTitle • system=$system • artwork=${if (artworkUrl.isBlank()) "hidden/none" else "found"}")
+        val artworkSource = when {
+            preferences.getBoolean("discord_privacy_hide_artwork", false) -> "hidden"
+            customArtwork != null -> "custom upload"
+            steamGridArtwork != null -> "SteamGridDB"
+            else -> "app icon fallback"
+        }
+        recordDiscordCheckpoint("KOTLIN: Discord activity updated • layout=$layout • name=$displayTitle • system=$system • artwork=$artworkSource")
     }
 
     fun testDiscordSdkClientCreation(applicationId: Long) {
