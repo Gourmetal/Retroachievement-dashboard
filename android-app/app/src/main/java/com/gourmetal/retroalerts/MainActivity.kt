@@ -1713,8 +1713,8 @@ fun RetroAlertsApp() {
                         if (gameLibrary.isEmpty()) Text("Connect your account and scan your collection to fill this shelf.", color = theme.muted, fontSize = 11.sp)
                         else gameLibrary.take(4).forEach { game -> Row(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(8.dp)).border(1.dp, theme.accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.size(42.dp).background(theme.background, RoundedCornerShape(6.dp)).border(2.dp, theme.accent, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) { Text("🎮", fontSize = 22.sp) }; Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(game.title, color = theme.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1); Text("${game.console} • ${game.progress}% COMPLETE", color = theme.muted, fontSize = 9.sp); LinearProgressIndicator(progress = { game.progress / 100f }, modifier = Modifier.fillMaxWidth().height(5.dp), color = theme.accent, trackColor = theme.background) } } }
                         Text("ROOM CONSOLES", color = theme.text, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                        val roomItems = listOf(Triple("ACHIEVEMENT RADAR", "Find your next completion target", "radar"), Triple("TROPHY ROOM", "Show off your unlocked achievements", "trophies"), Triple("HUNTING ASSISTANT", "Roadmaps and missable targets", "roadmap"), Triple("SAVE POINT JOURNAL", "Your notes and save points", "journal"), Triple("PLAYER PROFILE", "Your stats and collections", "player"), Triple("BACKLOG MANAGER", "Plan what to play next", "backlog"), Triple("MESSAGES", "Your achievement alert inbox", "messages"))
-                        roomItems.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { item -> Column(Modifier.weight(1f).heightIn(min = 82.dp).background(theme.card, RoundedCornerShape(8.dp)).border(1.dp, theme.accent.copy(alpha = 0.65f), RoundedCornerShape(8.dp)).clickable { hubScreen = false; settings = false; messagesScreen = item.third == "messages"; dashboard = item.third == "trophies" || item.third == "journal"; dashboardSection = item.third; playerScreen = item.third == "player"; roadmapScreen = item.third == "roadmap"; achievementRadarScreen = item.third == "radar"; backlogScreen = item.third == "backlog"; if (item.third == "messages") messages = loadMessages(context) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { Text("▣ " + item.first, color = theme.accent, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(item.second, color = theme.muted, fontSize = 9.sp) } }; if (pair.size == 1) Spacer(Modifier.weight(1f)) } }
+                        val roomItems = listOf(Triple("ACHIEVEMENT RADAR", "Find your next completion target", "radar"), Triple("TROPHY ROOM", "Show off your unlocked achievements", "trophies"), Triple("HUNTING ASSISTANT", "Roadmaps and missable targets", "roadmap"), Triple("SAVE POINT JOURNAL", "Your notes and save points", "journal"), Triple("PLAYER PROFILE", "Your stats and collections", "player"), Triple("GAMING WRAPPED", "Your playtime and favorite games", "wrapped"), Triple("BACKLOG MANAGER", "Plan what to play next", "backlog"), Triple("MESSAGES", "Your achievement alert inbox", "messages"))
+                        roomItems.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { item -> Column(Modifier.weight(1f).heightIn(min = 82.dp).background(theme.card, RoundedCornerShape(8.dp)).border(1.dp, theme.accent.copy(alpha = 0.65f), RoundedCornerShape(8.dp)).clickable { hubScreen = false; settings = false; messagesScreen = item.third == "messages"; dashboard = item.third == "trophies" || item.third == "journal" || item.third == "wrapped"; dashboardSection = item.third; playerScreen = item.third == "player"; roadmapScreen = item.third == "roadmap"; achievementRadarScreen = item.third == "radar"; backlogScreen = item.third == "backlog"; if (item.third == "messages") messages = loadMessages(context) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) { Text("▣ " + item.first, color = theme.accent, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(item.second, color = theme.muted, fontSize = 9.sp) } }; if (pair.size == 1) Spacer(Modifier.weight(1f)) } }
                         OutlinedButton(onClick = { settings = true; hubScreen = false }, modifier = Modifier.fillMaxWidth()) { Text("⚙ SETTINGS & ACCOUNT", color = theme.accent) }
                     }
                 } else {
@@ -1746,6 +1746,7 @@ fun RetroAlertsApp() {
                         Triple("HUNTING ASSISTANT", "Roadmaps, unlock conditions and missable flags", "roadmap"),
                         Triple("SAVE POINT JOURNAL", "Record save points, progress and personal notes", "journal"),
                         Triple("PLAYER PROFILE", "Your player card, stats and collections", "player"),
+                        Triple("GAMING WRAPPED", "Your playtime, favorite games and sessions", "wrapped"),
                         Triple("BACKLOG MANAGER", "Track games you want to play or finish", "backlog"),
                         Triple("ACHIEVEMENT WORLD MAP", "Explore your progress across four game-world regions", "worldmap"),
                         Triple("GAME COLLECTION SHOWCASE", "A display shelf for your complete game collection", "showcase")
@@ -1761,7 +1762,7 @@ fun RetroAlertsApp() {
                                             hubScreen = false
                                             settings = false
                                             messagesScreen = false
-                                            dashboard = item.third == "library" || item.third == "trophies" || item.third == "journal"
+                                            dashboard = item.third == "library" || item.third == "trophies" || item.third == "journal" || item.third == "wrapped"
                                             dashboardSection = item.third
                                             librarySearch = ""
                                             playerScreen = item.third == "player"
@@ -1807,7 +1808,7 @@ fun RetroAlertsApp() {
                     .padding(14.dp)
             ) {
                 Text(
-                    when { achievementWorldMapScreen -> "ACHIEVEMENT WORLD MAP"; collectionShowcaseScreen -> "GAME COLLECTION SHOWCASE"; achievementRadarScreen -> "ACHIEVEMENT RADAR"; roadmapScreen -> "ACHIEVEMENT ROADMAP"; backlogScreen -> "BACKLOG MANAGER"; dashboard -> "DASHBOARD"; messagesScreen -> "MESSAGES"; playerScreen -> "PLAYER PROFILE"; settings -> "SETTINGS"; else -> "READY, PLAYER?" },
+                    when { achievementWorldMapScreen -> "ACHIEVEMENT WORLD MAP"; collectionShowcaseScreen -> "GAME COLLECTION SHOWCASE"; achievementRadarScreen -> "ACHIEVEMENT RADAR"; roadmapScreen -> "ACHIEVEMENT ROADMAP"; backlogScreen -> "BACKLOG MANAGER"; dashboard -> if (dashboardSection == "wrapped") "GAMING WRAPPED" else "DASHBOARD"; messagesScreen -> "MESSAGES"; playerScreen -> "PLAYER PROFILE"; settings -> "SETTINGS"; else -> "READY, PLAYER?" },
                     color = theme.text,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Black
@@ -1834,7 +1835,7 @@ fun RetroAlertsApp() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    when { achievementWorldMapScreen -> "YOUR ACHIEVEMENT JOURNEY"; collectionShowcaseScreen -> "YOUR GAME SHELF"; achievementRadarScreen -> "YOUR NEXT COMPLETION TARGETS"; roadmapScreen -> "GAME ACHIEVEMENT ROADMAP"; backlogScreen -> "YOUR GAME BACKLOG"; dashboard -> "RETROACHIEVEMENTS DASHBOARD"; messagesScreen -> "ALERT INBOX"; playerScreen -> "YOUR PLAYER PROFILE"; settings -> "PERSONALIZE YOUR APP"; else -> "RECENT UNLOCKS" },
+                    when { achievementWorldMapScreen -> "YOUR ACHIEVEMENT JOURNEY"; collectionShowcaseScreen -> "YOUR GAME SHELF"; achievementRadarScreen -> "YOUR NEXT COMPLETION TARGETS"; roadmapScreen -> "GAME ACHIEVEMENT ROADMAP"; backlogScreen -> "YOUR GAME BACKLOG"; dashboard -> if (dashboardSection == "wrapped") "YOUR GAMING YEAR, IN NUMBERS" else "RETROACHIEVEMENTS DASHBOARD"; messagesScreen -> "ALERT INBOX"; playerScreen -> "YOUR PLAYER PROFILE"; settings -> "PERSONALIZE YOUR APP"; else -> "RECENT UNLOCKS" },
                     color = theme.text,
                     fontWeight = FontWeight.Bold
                 )
@@ -2428,6 +2429,56 @@ fun RetroAlertsApp() {
                             }
                         }
                     }
+                    "wrapped" -> {
+                        val sessions = RetroGameData.sessionHistory(context)
+                        val currentSession = RetroGameData.currentSession(context)
+                        val totalPlaytime = RetroGameData.totalRecordedMillis(context)
+                        val topGames = RetroGameData.topGames(context, 5)
+                        val recentSessions = (0 until sessions.length()).mapNotNull { sessions.optJSONObject(it) }.reversed().take(12)
+                        fun playtimeLabel(milliseconds: Long): String {
+                            val minutes = (milliseconds.coerceAtLeast(0L) / 60_000L)
+                            val hours = minutes / 60L
+                            val remainder = minutes % 60L
+                            return if (hours > 0L) "${hours}h ${remainder}m" else "${remainder}m"
+                        }
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("YOUR RETRO GAMING WRAPPED", color = theme.accent, fontWeight = FontWeight.Black)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Stat("RECORDED TIME", playtimeLabel(totalPlaytime), Modifier.weight(1f), theme)
+                                Stat("SESSIONS", (sessions.length() + if (currentSession.optBoolean("active", false)) 1 else 0).toString(), Modifier.weight(1f), theme)
+                            }
+                            if (currentSession.optBoolean("active", false)) {
+                                Column(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(8.dp)).border(1.dp, theme.accent, RoundedCornerShape(8.dp)).padding(10.dp)) {
+                                    Text(if (currentSession.optBoolean("paused", false)) "SESSION PAUSED" else "NOW PLAYING", color = theme.accent, fontWeight = FontWeight.Black, fontSize = 10.sp)
+                                    Text(currentSession.optString("title", "Unknown game"), color = theme.text, fontWeight = FontWeight.Bold)
+                                    Text("${currentSession.optString("console")} • ${playtimeLabel(currentSession.optLong("durationMs"))}", color = theme.muted, fontSize = 10.sp)
+                                }
+                            }
+                            Text("MOST-PLAYED GAMES", color = theme.accent, fontWeight = FontWeight.Black)
+                            if (topGames.isEmpty()) {
+                                Text("Your playtime leaderboard will appear after Retro Alerts records your first RetroArch session. Keep the app watching your MECOOL while you play.", color = theme.muted, fontSize = 11.sp)
+                            } else {
+                                topGames.forEachIndexed { index, item ->
+                                    Row(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(7.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${index + 1}.", color = theme.accent, fontWeight = FontWeight.Black)
+                                        Text(item.first, Modifier.weight(1f).padding(start = 8.dp), color = theme.text, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text(playtimeLabel(item.second), color = theme.accent, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            Text("RECENT SESSIONS", color = theme.accent, fontWeight = FontWeight.Black)
+                            if (recentSessions.isEmpty()) Text("Finished sessions will appear here. Sessions shorter than 10 seconds are ignored.", color = theme.muted, fontSize = 11.sp)
+                            recentSessions.forEach { session ->
+                                val date = java.text.SimpleDateFormat("MMM d • h:mm a", java.util.Locale.getDefault())
+                                    .format(java.util.Date(session.optLong("startedAt")))
+                                Column(Modifier.fillMaxWidth().background(theme.card, RoundedCornerShape(7.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(session.optString("title", "Unknown game"), color = theme.text, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text("${session.optString("console")} • ${playtimeLabel(session.optLong("durationMs"))} • $date", color = theme.muted, fontSize = 9.sp)
+                                }
+                            }
+                            Text("Playtime is counted from active RetroArch status checks while the app is watching your MECOOL. Long gaps are not counted as playtime.", color = theme.muted, fontSize = 9.sp)
+                        }
+                    }
                     "journal" -> {
                         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("SAVE POINT JOURNAL", color = theme.accent, fontWeight = FontWeight.Black)
@@ -2679,16 +2730,24 @@ fun RetroAlertsApp() {
                         OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it; prefs.edit().putString("quiet_end", it).apply() }, label = { Text("Quiet end (HH:mm)") }, singleLine = true)
                     }
                     } else if (settingsTab == 3) {
+                    Text("FULL APP BACKUP", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text("Exports settings, custom title aliases, artwork URL mappings, notification preferences and Gaming Wrapped session history. Device-encrypted API keys are intentionally excluded.", color = theme.muted, fontSize = 10.sp)
                     OutlinedButton(onClick = {
-                        val payload = prefs.getString("messages", "[]") ?: "[]"
-                        val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "Retro Alerts Backup"); putExtra(Intent.EXTRA_TEXT, payload) }
-                        context.startActivity(Intent.createChooser(send, "Export backup"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("EXPORT MESSAGE BACKUP", color = theme.text) }
-                    OutlinedTextField(value = backupText, onValueChange = { backupText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Paste backup JSON to restore") }, minLines = 2)
+                        val payload = RetroGameData.createBackup(context)
+                        val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "Retro Alerts Full Backup"); putExtra(Intent.EXTRA_TEXT, payload) }
+                        context.startActivity(Intent.createChooser(send, "Export Retro Alerts backup"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("EXPORT FULL APP BACKUP", color = theme.text) }
+                    OutlinedTextField(value = backupText, onValueChange = { backupText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Paste full backup JSON to restore") }, minLines = 3)
                     OutlinedButton(onClick = {
-                        try { val parsed = JSONArray(backupText); prefs.edit().putString("messages", parsed.toString()).apply(); messages = loadMessages(context); backupText = ""; status = "BACKUP RESTORED" }
-                        catch (_: Exception) { status = "INVALID BACKUP" }
-                    }, modifier = Modifier.fillMaxWidth(), enabled = backupText.isNotBlank()) { Text("RESTORE BACKUP", color = theme.text) }
+                        try {
+                            val restored = RetroGameData.restoreBackup(context, backupText)
+                            messages = loadMessages(context)
+                            backupText = ""
+                            status = "BACKUP RESTORED • $restored SETTINGS • REOPEN APP TO REFRESH"
+                        } catch (error: Exception) {
+                            status = "INVALID BACKUP • ${error.message ?: "CHECK THE JSON"}"
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), enabled = backupText.isNotBlank()) { Text("RESTORE FULL APP BACKUP", color = theme.text) }
 
                                         Row(
                         Modifier.fillMaxWidth(),
@@ -2970,6 +3029,9 @@ private fun ConnectionsSettingsTab(
     var artworkUrlInput by remember { mutableStateOf("") }
     var artworkUploadBusy by remember { mutableStateOf(false) }
     var artworkStatus by remember { mutableStateOf("Add a direct HTTPS image URL to use custom art in Discord.") }
+    var aliasDetectedTitle by remember { mutableStateOf("") }
+    var aliasDisplayTitle by remember { mutableStateOf("") }
+    var aliasStatus by remember { mutableStateOf("Create a clean display name for a ROM hack or alternate ROM filename.") }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val title = artworkGameTitle.trim()
@@ -3105,6 +3167,25 @@ private fun ConnectionsSettingsTab(
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("REMOVE CUSTOM ART FOR THIS GAME", color = theme.text) }
                     Text(artworkStatus, color = if (artworkStatus.startsWith("CUSTOM ART SAVED") || artworkStatus.startsWith("DISCORD BOX ART URL SAVED")) theme.accent else theme.muted, fontSize = 10.sp)
+                    HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
+                    Text("ROM HACK TITLE RECOGNITION", color = theme.accent, fontWeight = FontWeight.Black)
+                    Text("Map the exact title RetroArch detects to the clean title you want shown in the app and Discord. Version labels are preserved automatically.", color = theme.muted, fontSize = 10.sp)
+                    OutlinedTextField(value = aliasDetectedTitle, onValueChange = { aliasDetectedTitle = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Detected ROM title") }, placeholder = { Text("Pokemon Journey (v1.0.4)") }, singleLine = true)
+                    OutlinedTextField(value = aliasDisplayTitle, onValueChange = { aliasDisplayTitle = it.take(100) }, modifier = Modifier.fillMaxWidth(), label = { Text("Preferred display title") }, placeholder = { Text("Pokémon Journey") }, singleLine = true)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            try {
+                                RetroGameData.saveAlias(context, aliasDetectedTitle, aliasDisplayTitle)
+                                aliasStatus = "ROM TITLE ALIAS SAVED"
+                            } catch (error: Exception) {
+                                aliasStatus = "ALIAS NOT SAVED • ${error.message}"
+                            }
+                        }, enabled = aliasDetectedTitle.isNotBlank() && aliasDisplayTitle.isNotBlank(), modifier = Modifier.weight(1f)) { Text("SAVE TITLE ALIAS") }
+                        OutlinedButton(onClick = {
+                            aliasStatus = if (RetroGameData.removeAlias(context, aliasDetectedTitle)) "TITLE ALIAS REMOVED" else "NO ALIAS FOUND"
+                        }, enabled = aliasDetectedTitle.isNotBlank(), modifier = Modifier.weight(1f)) { Text("REMOVE") }
+                    }
+                    Text(aliasStatus, color = theme.muted, fontSize = 10.sp)
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     DiscordActivityStyleEditor(
                         theme = theme,
