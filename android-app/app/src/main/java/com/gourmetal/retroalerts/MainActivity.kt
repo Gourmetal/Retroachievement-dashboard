@@ -336,13 +336,20 @@ private suspend fun getSteamGridArtwork(context: Context, title: String): String
         }
     }
 
-private fun customArtworkKey(title: String): String =
+private fun legacyCustomArtworkKey(title: String): String =
     title.trim().lowercase().replace(Regex("\\s+"), " ")
+
+private fun customArtworkKey(title: String): String =
+    RetroGameData.normalizeTitle(title)
+
+private fun customArtworkKeys(title: String): List<String> =
+    listOf(customArtworkKey(title), legacyCustomArtworkKey(title))
+        .filter { it.isNotBlank() }.distinct()
 
 private fun getCustomGameArtwork(context: Context, vararg titles: String): String? = try {
     // A ROM hack can have a raw filename, a cleaned title, and a user-facing alias.
     // Check every equivalent title before falling back to SteamGridDB or the app icon.
-    val keys = titles.map(::customArtworkKey).filter { it.isNotBlank() }.distinct()
+    val keys = titles.flatMap(::customArtworkKeys).filter { it.isNotBlank() }.distinct()
     if (keys.isEmpty()) null else {
         if (temporaryGameArtwork.keys.any { it !in keys }) temporaryGameArtwork.clear()
         val saved = org.json.JSONObject(
@@ -356,10 +363,11 @@ private fun getCustomGameArtwork(context: Context, vararg titles: String): Strin
 } catch (_: Exception) { null }
 
 private fun localArtworkFile(context: Context, title: String): java.io.File? = try {
-    val key = customArtworkKey(title)
-    if (key.isBlank()) null else {
-        val filename = org.json.JSONObject(context.getSharedPreferences(PREFS, 0)
-            .getString("custom_game_artwork_local", "{}") ?: "{}").optString(key)
+    val keys = customArtworkKeys(title)
+    if (keys.isEmpty()) null else {
+        val mapping = org.json.JSONObject(context.getSharedPreferences(PREFS, 0)
+            .getString("custom_game_artwork_local", "{}") ?: "{}")
+        val filename = keys.firstNotNullOfOrNull { mapping.optString(it).takeIf(String::isNotBlank) }.orEmpty()
         filename.takeIf { it.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)")) }
             ?.let { java.io.File(java.io.File(context.filesDir, "custom-game-artwork"), it) }
             ?.takeIf { it.isFile && it.length() > 0L }
@@ -381,7 +389,8 @@ private suspend fun saveLocalGameArtwork(context: Context, uri: Uri, title: Stri
     val key = customArtworkKey(title)
     val prefs = context.getSharedPreferences(PREFS, 0)
     val mapping = org.json.JSONObject(prefs.getString("custom_game_artwork_local", "{}") ?: "{}")
-    val oldName = mapping.optString(key)
+    val oldName = customArtworkKeys(title).firstNotNullOfOrNull { mapping.optString(it).takeIf(String::isNotBlank) }.orEmpty()
+    customArtworkKeys(title).forEach(mapping::remove)
     mapping.put(key, filename)
     prefs.edit().putString("custom_game_artwork_local", mapping.toString()).apply()
     if (oldName.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)"))) java.io.File(directory, oldName).delete()
@@ -398,6 +407,7 @@ private fun saveCustomGameArtwork(context: Context, title: String, url: String) 
     }
     val prefs = context.getSharedPreferences(PREFS, 0)
     val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
+    customArtworkKeys(title).forEach(artwork::remove)
     artwork.put(key, url.trim())
     prefs.edit().putString("custom_game_artwork", artwork.toString()).apply()
 }
@@ -405,14 +415,15 @@ private fun saveCustomGameArtwork(context: Context, title: String, url: String) 
 private fun removeCustomGameArtwork(context: Context, title: String): Boolean {
     val key = customArtworkKey(title)
     if (key.isBlank()) return false
-    temporaryGameArtwork.remove(key)
+    val keys = customArtworkKeys(title)
+    keys.forEach(temporaryGameArtwork::remove)
     val prefs = context.getSharedPreferences(PREFS, 0)
     val artwork = org.json.JSONObject(prefs.getString("custom_game_artwork", "{}") ?: "{}")
-    val existed = artwork.has(key)
-    artwork.remove(key)
+    val existed = keys.any(artwork::has)
+    keys.forEach(artwork::remove)
     val local = org.json.JSONObject(prefs.getString("custom_game_artwork_local", "{}") ?: "{}")
-    val localName = local.optString(key)
-    local.remove(key)
+    val localName = keys.firstNotNullOfOrNull { local.optString(it).takeIf(String::isNotBlank) }.orEmpty()
+    keys.forEach(local::remove)
     prefs.edit().putString("custom_game_artwork", artwork.toString())
         .putString("custom_game_artwork_local", local.toString()).apply()
     if (localName.matches(Regex("[a-f0-9]{32}\\.(jpg|png|webp)")))
@@ -3128,6 +3139,8 @@ private fun ConnectionsSettingsTab(
     var artworkGameTitle by remember { mutableStateOf("") }
     var artworkUploadBusy by remember { mutableStateOf(false) }
     var artworkStatus by remember { mutableStateOf("Choose box art and Retro Alerts will upload it automatically for Discord.") }
+    var artworkPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var artworkLinkCheckBusy by remember { mutableStateOf(false) }
     var rememberArtworkForGame by remember { mutableStateOf(true) }
     var aliasDetectedTitle by remember { mutableStateOf("") }
     var aliasDisplayTitle by remember { mutableStateOf("") }
@@ -3137,6 +3150,17 @@ private fun ConnectionsSettingsTab(
             .remove("artwork_cloudinary_cloud_name")
             .remove("artwork_cloudinary_upload_preset_encrypted")
             .apply()
+    }
+    LaunchedEffect(artworkGameTitle, artworkStatus) {
+        val title = artworkGameTitle.trim()
+        artworkPreview = if (title.isBlank()) null else {
+            val local = localArtworkFile(context, title)
+            if (local != null) withContext(Dispatchers.IO) {
+                BitmapFactory.decodeFile(local.absolutePath)
+            } else {
+                loadRemoteBitmap(getCustomGameArtwork(context, title, RetroGameData.resolveTitle(context, title)))
+            }
+        }
     }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -3269,7 +3293,56 @@ private fun ConnectionsSettingsTab(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("REMOVE CUSTOM ART FOR THIS GAME", color = theme.text) }
-                    Text(artworkStatus, color = if (artworkStatus.startsWith("ARTWORK UPLOADED")) theme.accent else theme.muted, fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.size(88.dp).background(theme.card, RoundedCornerShape(10.dp)).border(1.dp, theme.muted.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val preview = artworkPreview
+                            if (preview != null) {
+                                Image(bitmap = preview.asImageBitmap(), contentDescription = "Selected game artwork preview", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            } else {
+                                Icon(Icons.Default.Image, contentDescription = null, tint = theme.muted, modifier = Modifier.size(30.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(if (artworkPreview != null) "ARTWORK PREVIEW" else "NO SAVED ARTWORK FOUND", color = theme.text, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text("This is the local image or hosted image currently saved for the title above.", color = theme.muted, fontSize = 9.sp)
+                            OutlinedButton(
+                                enabled = !artworkLinkCheckBusy && artworkGameTitle.isNotBlank(),
+                                onClick = {
+                                    scope.launch {
+                                        artworkLinkCheckBusy = true
+                                        artworkStatus = "CHECKING IMAGE LINK..."
+                                        try {
+                                            val link = getCustomGameArtwork(context, artworkGameTitle, RetroGameData.resolveTitle(context, artworkGameTitle))
+                                                ?: throw IllegalStateException("No hosted custom image is saved for this title")
+                                            val result = withContext(Dispatchers.IO) {
+                                                val connection = (URL(link).openConnection() as HttpURLConnection).apply {
+                                                    requestMethod = "GET"
+                                                    connectTimeout = 10000
+                                                    readTimeout = 15000
+                                                }
+                                                try {
+                                                    val code = connection.responseCode
+                                                    val type = connection.contentType.orEmpty()
+                                                    if (code !in 200..299) throw java.io.IOException("Image host returned HTTP $code")
+                                                    if (!type.lowercase().startsWith("image/")) throw java.io.IOException("Link returned $type instead of an image")
+                                                    "LINK OK • HTTP $code • $type"
+                                                } finally { connection.disconnect() }
+                                            }
+                                            artworkStatus = "$result • Discord can fetch the hosted image URL"
+                                        } catch (error: Exception) {
+                                            artworkStatus = "ARTWORK CHECK FAILED • ${error.message ?: error.javaClass.simpleName}"
+                                        } finally {
+                                            artworkLinkCheckBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (artworkLinkCheckBusy) "CHECKING..." else "CHECK DISCORD IMAGE LINK") }
+                        }
+                    }
+                    Text(artworkStatus, color = if (artworkStatus.startsWith("ARTWORK UPLOADED") || artworkStatus.startsWith("LINK OK")) theme.accent else theme.muted, fontSize = 10.sp)
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     Text("ROM HACK TITLE RECOGNITION", color = theme.accent, fontWeight = FontWeight.Black)
                     Text("Map the exact title RetroArch detects to the clean title you want shown in the app and Discord. Version labels are preserved automatically.", color = theme.muted, fontSize = 10.sp)
@@ -3288,6 +3361,17 @@ private fun ConnectionsSettingsTab(
                             aliasStatus = if (RetroGameData.removeAlias(context, aliasDetectedTitle)) "TITLE ALIAS REMOVED" else "NO ALIAS FOUND"
                         }, enabled = aliasDetectedTitle.isNotBlank(), modifier = Modifier.weight(1f)) { Text("REMOVE") }
                     }
+                    Text(
+                        "AUTO-CLEAN PREVIEW  •  ${RetroGameData.cleanRomTitle(aliasDetectedTitle).ifBlank { "Enter a detected title above" }}",
+                        color = theme.accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "DISPLAY IDENTITY  •  ${aliasDisplayTitle.trim().ifBlank { RetroGameData.cleanRomTitle(aliasDetectedTitle).ifBlank { "Waiting for a title" } }}",
+                        color = theme.text,
+                        fontSize = 10.sp
+                    )
                     Text(aliasStatus, color = theme.muted, fontSize = 10.sp)
                     HorizontalDivider(color = theme.muted.copy(alpha = 0.3f))
                     DiscordActivityStyleEditor(
