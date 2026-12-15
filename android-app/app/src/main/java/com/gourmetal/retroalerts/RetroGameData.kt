@@ -19,8 +19,15 @@ internal object RetroGameData {
 
     private val lock = Any()
 
-    fun normalizeTitle(value: String): String =
-        value.trim().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\s+"), " ")
+    fun normalizeTitle(value: String): String {
+        // Normalize accents and punctuation so "Pokémon", "Pokemon", and filename
+        // variants resolve to the same identity without stripping meaningful version text.
+        val ascii = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        return ascii.trim().lowercase()
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim().replace(Regex("\\s+"), " ")
+    }
 
     /**
      * Remove known cartridge-dump tags without deleting meaningful parenthetical version labels.
