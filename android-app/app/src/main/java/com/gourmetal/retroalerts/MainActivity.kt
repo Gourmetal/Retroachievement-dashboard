@@ -1129,6 +1129,35 @@ class MainActivity : ComponentActivity() {
 
     fun isDiscordClientInitialized(): Boolean = discordClientInitialized
 
+    /**
+     * Only treat explicit Rich Presence/native bridge failures as recoverable SDK faults.
+     * Do not reset a healthy client just because the RetroArch UDP poll missed a packet.
+     */
+    fun discordPresenceNeedsRecovery(): Boolean {
+        if (!nativeBridgeLoaded || !discordClientInitialized) return false
+        val diagnostic = runCatching { nativeGetDiscordDiagnostic() }.getOrNull().orEmpty()
+        return diagnostic.contains("Rich Presence update FAILED", ignoreCase = true) ||
+            diagnostic.contains("nativeUpdatePresence failed", ignoreCase = true) ||
+            diagnostic.contains("Discord callback pump failed", ignoreCase = true)
+    }
+
+    /**
+     * Rebuild the local Discord RPC client after an explicit presence failure, then let
+     * the normal game poll publish the latest detected title. Healthy sessions are untouched.
+     */
+    fun recoverDiscordClient(applicationId: Long) {
+        recordDiscordCheckpoint("KOTLIN: watchdog requested Discord Rich Presence recovery")
+        if (nativeBridgeLoaded) {
+            runCatching { nativeDisconnect() }
+                .onFailure {
+                    recordDiscordCheckpoint("KOTLIN: Discord disconnect during recovery was skipped: ${it.javaClass.simpleName}")
+                }
+        }
+        discordClientInitialized = false
+        ensureDiscordClient(applicationId)
+        recordDiscordCheckpoint("KOTLIN: Discord Rich Presence client recovered by watchdog")
+    }
+
     override fun onDestroy() {
         discordCallbacks.removeCallbacks(discordCallbackPump)
         super.onDestroy()
@@ -1489,33 +1518,88 @@ fun RetroAlertsApp() {
     }
 
     LaunchedEffect(retroArchTarget, retroArchHost, discordApplicationId) {
-        if (retroArchTarget == "MECOOL" && retroArchHost.isNotBlank()) {
+        if (retroArchTarget == "MECOOL" && retroArchHost.isBlank()) {
+            retroArchTestStatus = "WATCHDOG PAUSED • ENTER THE MECOOL IP ADDRESS"
+        } else {
+            // Keep retry state inside this effect so changing the target or host resets it cleanly.
+            var consecutiveFailures = 0
             while (true) {
                 val activity = context as? MainActivity
+                var nextDelayMs = if (prefs.getBoolean("discord_smart_updates", true)) 10000L else 15000L
                 if (activity != null) {
                     try {
-                        val gameStatus = queryRetroArchStatus(retroArchHost.trim())
+                        val host = if (retroArchTarget == "PHONE") "127.0.0.1" else retroArchHost.trim()
+                        val gameStatus = queryRetroArchStatus(host)
+                        val connectionRecovered = consecutiveFailures > 0
+                        consecutiveFailures = 0
+
                         // Record sessions independently of Discord initialization so Wrapped
                         // remains useful even if Discord is disconnected or unavailable.
                         RetroGameData.recordStatus(context, gameStatus)
-                        if (!activity.isDiscordClientInitialized() && prefs.getBoolean("discord_auto_reconnect", true)) {
-                            runCatching { activity.ensureDiscordClient(discordApplicationId.toLong()) }
-                                .onSuccess { retroArchTestStatus = "DISCORD CLIENT RECOVERED • WATCHING GAME" }
-                                .onFailure { android.util.Log.w("RetroAlertsDiscord", "Discord recovery deferred: ${it.message}") }
-                        }
-                        if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
-                            if (activity.isDiscordClientInitialized()) {
-                                activity.updateDiscordGamePresence(discordApplicationId.toLong(), gameStatus)
+
+                        val appId = discordApplicationId.toLongOrNull()
+                        val autoRecover = prefs.getBoolean("discord_auto_reconnect", true) && appId != null
+                        var discordRecovered = false
+                        var discordUpdateFailure: String? = null
+
+                        if (autoRecover && appId != null) {
+                            if (!activity.isDiscordClientInitialized()) {
+                                runCatching { activity.ensureDiscordClient(appId) }
+                                    .onSuccess { discordRecovered = true }
+                                    .onFailure {
+                                        android.util.Log.w("RetroAlertsDiscord", "Discord client recovery deferred: ${it.message}")
+                                        discordUpdateFailure = "DISCORD RECONNECT PENDING"
+                                    }
+                            } else if (activity.discordPresenceNeedsRecovery()) {
+                                runCatching { activity.recoverDiscordClient(appId) }
+                                    .onSuccess { discordRecovered = true }
+                                    .onFailure {
+                                        android.util.Log.w("RetroAlertsDiscord", "Discord Rich Presence recovery failed: ${it.message}")
+                                        discordUpdateFailure = "DISCORD RECOVERY FAILED"
+                                    }
                             }
-                            retroArchTestStatus = gameStatus
+                        }
+
+                        if (gameStatus.startsWith("PLAYING") || gameStatus.startsWith("PAUSED")) {
+                            if (activity.isDiscordClientInitialized() && discordUpdateFailure == null) {
+                                runCatching { activity.updateDiscordGamePresence(appId ?: discordApplicationId.toLong(), gameStatus) }
+                                    .onFailure {
+                                        android.util.Log.w("RetroAlertsDiscord", "Discord activity update failed: ${it.message}")
+                                        discordUpdateFailure = "DISCORD UPDATE FAILED • ${it.javaClass.simpleName}"
+                                    }
+                            }
+                            retroArchTestStatus = when {
+                                discordUpdateFailure != null -> "RETROARCH OK • $discordUpdateFailure"
+                                discordRecovered -> "DISCORD RECOVERED • $gameStatus"
+                                connectionRecovered -> "RETROARCH CONNECTION RESTORED • $gameStatus"
+                                else -> gameStatus
+                            }
                         } else if (gameStatus.startsWith("CONNECTED")) {
-                            retroArchTestStatus = gameStatus
+                            retroArchTestStatus = when {
+                                discordUpdateFailure != null -> "RETROARCH OK • $discordUpdateFailure"
+                                discordRecovered -> "DISCORD RECOVERED • $gameStatus"
+                                connectionRecovered -> "RETROARCH CONNECTION RESTORED • $gameStatus"
+                                else -> gameStatus
+                            }
                         }
                     } catch (error: Exception) {
-                        android.util.Log.w("RetroAlertsDiscord", "RetroArch presence polling/recovery failed: ${error.message}")
+                        consecutiveFailures += 1
+                        val retrySeconds = when (consecutiveFailures) {
+                            1 -> 5
+                            2 -> 10
+                            3 -> 20
+                            else -> 30
+                        }
+                        nextDelayMs = retrySeconds * 1000L
+                        retroArchTestStatus =
+                            "RETROARCH CONNECTION LOST • AUTO-RETRY $consecutiveFailures IN ${retrySeconds}s"
+                        android.util.Log.w(
+                            "RetroAlertsDiscord",
+                            "Connection watchdog retry $consecutiveFailures in ${retrySeconds}s: ${error.message}"
+                        )
                     }
                 }
-                delay(if (prefs.getBoolean("discord_smart_updates", true)) 10000 else 15000)
+                delay(nextDelayMs)
             }
         }
     }
