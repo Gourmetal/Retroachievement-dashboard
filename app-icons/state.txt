@@ -1,0 +1,18 @@
+TMC PC port bug report
+------
+Reason:    crash:SIGSEGV@0x1dbc ip=0x0
+Version:   1.0.0 (USA)
+Build:     release linux/unknown
+Area:      0x0
+Room:      0x0
+Pos:       (0, 0, 0)
+HP:        24 / 24
+Frame:     0
+ROM size:  16777216 bytes
+
+dispCtl=0x0
+BG0 ctl=0x1f0c scroll=(0,0) cb3(sum=639013) sb31(sum=0) firstTile=0x0 pal0(zero=0/16)
+BG1 ctl=0x1c01 scroll=(0,0) cb0(sum=1362083) sb28(sum=9084) firstTile=0x0 pal0(zero=0/16)
+BG2 ctl=0x1d02 scroll=(0,0) cb0(sum=1362083) sb29(sum=40176) firstTile=0x0 pal0(zero=0/16)
+BG3 ctl=0x1e03 scroll=(0,0) cb0(sum=1362083) sb30(sum=176114) firstTile=0xb000 pal11(zero=0/16)
+gBgPltt zero entries: 0 / 256

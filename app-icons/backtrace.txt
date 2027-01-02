@@ -1,0 +1,7 @@
+Crash IP:    0x0 (program jumped to NULL — likely a NULL function-pointer call)
+Fault addr:  0x1dbc
+
+Binary base: 0xdfda5000  (subtract from above for offsets)
+Resolve:     addr2line -e tmc_pc -fp <offset>
+
+--- symbolicated (best-effort) ---
